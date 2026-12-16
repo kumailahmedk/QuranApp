@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+ios/
+android/
+*.log
+
+# Signing keys: never commit these
+content-keys/
+
+# Built content and source data (licensed files stay out of git)
+dist-content*/
+content-sources/*
+!content-sources/content.config.example.json
+!content-sources/README.md

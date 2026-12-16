@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "Quran Majeed",
+    "slug": "quran-majeed",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.example.quranmajeed"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.example.quranmajeed"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": true
+        }
+      ],
+      "expo-asset",
+      "expo-font"
+    ],
+    "scheme": "quranmajeed",
+    "extra": {
+      "contentBaseUrl": "https://kumailahmedk.github.io/quran-content/",
+      "contentPublicKey": "fa8821cb664ee8502da066ffe6a7324013e784cad8d837f99a87f6c91b0dc379",
+      "reportEmail": "",
+      "allowDraftContent": true
+    }
+  }
+}

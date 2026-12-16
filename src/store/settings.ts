@@ -1,0 +1,84 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+
+export type Language = 'ur' | 'en';
+export type PageStyle = 'colour' | 'bw';
+
+export type Bookmark = { page: number; createdAt: number };
+
+type SettingsState = {
+  language: Language;
+  /** Chosen QUL layout (pack id). Several layouts can share a line count, so the id is stored. */
+  mushafId: string | null;
+  pageStyle: PageStyle;
+  night: boolean;
+  /** Font scale applied on top of the auto-fitted mushaf font size. */
+  fontScale: number;
+  reciterId: string | null;
+  /** Translation pack chosen for each language. */
+  translationByLang: Partial<Record<Language, string>>;
+  /** Tafsir pack chosen for each language; none until the reader picks one. */
+  tafsirByLang: Partial<Record<Language, string>>;
+  onboarded: boolean;
+  /** Last page read, per mushaf id, because page numbers differ between layouts. */
+  lastPage: Record<string, number>;
+  bookmarks: Record<string, Bookmark[]>;
+  repeatAyah: number;
+  set: (patch: Partial<Omit<SettingsState, 'set' | 'toggleBookmark' | 'setLastPage'>>) => void;
+  setLastPage: (mushafId: string, page: number) => void;
+  toggleBookmark: (mushafId: string, page: number) => void;
+};
+
+export const useSettings = create<SettingsState>()(
+  persist(
+    (set) => ({
+      language: 'ur',
+      mushafId: null,
+      pageStyle: 'colour',
+      night: false,
+      fontScale: 1,
+      reciterId: null,
+      translationByLang: {},
+      tafsirByLang: {},
+      onboarded: false,
+      lastPage: {},
+      bookmarks: {},
+      repeatAyah: 1,
+      set: (patch) => set(patch),
+      setLastPage: (mushafId, page) =>
+        set((s) => ({ lastPage: { ...s.lastPage, [mushafId]: page } })),
+      toggleBookmark: (mushafId, page) =>
+        set((s) => {
+          const list = s.bookmarks[mushafId] ?? [];
+          const exists = list.some((b) => b.page === page);
+          const next = exists
+            ? list.filter((b) => b.page !== page)
+            : [...list, { page, createdAt: Date.now() }];
+          return { bookmarks: { ...s.bookmarks, [mushafId]: next } };
+        }),
+    }),
+    {
+      name: 'settings-v1',
+      version: 3,
+      // v1 stored a line count (13/15/16); v2 stores the chosen layout's id.
+      migrate: (persisted, version) => {
+        const s = (persisted ?? {}) as Record<string, unknown>;
+        if (version < 2) {
+          delete s.lines;
+          s.mushafId = null;
+          s.onboarded = false;
+        }
+        if (version < 3) s.tafsirByLang = {};
+        return s as unknown as SettingsState;
+      },
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: ({ set: _s, setLastPage: _l, toggleBookmark: _b, ...rest }) => rest,
+    },
+  ),
+);
+
+/** True once the persisted settings have been read from storage. */
+export function useSettingsHydrated(): boolean {
+  return useSettings.persist.hasHydrated();
+}

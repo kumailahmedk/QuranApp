@@ -1,0 +1,236 @@
+{
+  "version": "2026.12.1",
+  "mushafs": [
+    {
+      "id": "indopak-9-gaba",
+      "script": "indopak",
+      "name": {
+        "en": "Indo-Pak 9 lines (Gaba)",
+        "ur": "۹ سطری (گابا)"
+      },
+      "layoutDb": "qul/layouts/indopak-9-lines-gaba.db",
+      "scriptDb": "qul/scripts/indopak-nastaleeq-word-by-word.db",
+      "font": "fonts/indopak-nastaleeq.ttf",
+      "source": "QUL: Indopak 9 lines (Gaba) layout; IndoPak word-by-word script; Indopak Nastaleeq font",
+      "surahNamesJson": "qul/metadata/surah-names.json",
+      "juzJson": "qul/metadata/juz.json",
+      "reviewedBy": "",
+      "reviewedOn": ""
+    },
+    {
+      "id": "indopak-13-qudratullah",
+      "script": "indopak",
+      "name": {
+        "en": "Indo-Pak 13 lines (Qudratullah)",
+        "ur": "۱۳ سطری (قدرت اللہ)"
+      },
+      "layoutDb": "qul/layouts/indopak-13-lines-qudratullah.db",
+      "scriptDb": "qul/scripts/indopak-nastaleeq-word-by-word.db",
+      "font": "fonts/indopak-nastaleeq.ttf",
+      "source": "QUL: Indopak 13 lines layout (Qudratullah); IndoPak word-by-word script; Indopak Nastaleeq font",
+      "surahNamesJson": "qul/metadata/surah-names.json",
+      "juzJson": "qul/metadata/juz.json",
+      "reviewedBy": "",
+      "reviewedOn": ""
+    },
+    {
+      "id": "indopak-13-taj",
+      "script": "indopak",
+      "name": {
+        "en": "Indo-Pak 13 lines (Taj Company)",
+        "ur": "۱۳ سطری (تاج کمپنی)"
+      },
+      "layoutDb": "qul/layouts/indopak-13-lines-taj-company.db",
+      "scriptDb": "qul/scripts/indopak-nastaleeq-word-by-word.db",
+      "font": "fonts/indopak-nastaleeq.ttf",
+      "source": "QUL: Indopak 13 lines layout (Taj company); IndoPak word-by-word script; Indopak Nastaleeq font",
+      "surahNamesJson": "qul/metadata/surah-names.json",
+      "juzJson": "qul/metadata/juz.json",
+      "reviewedBy": "",
+      "reviewedOn": ""
+    },
+    {
+      "id": "indopak-15-qudratullah",
+      "script": "indopak",
+      "name": {
+        "en": "Indo-Pak 15 lines (Qudratullah)",
+        "ur": "۱۵ سطری (قدرت اللہ)"
+      },
+      "layoutDb": "qul/layouts/indopak-15-lines-qudratullah.db",
+      "scriptDb": "qul/scripts/indopak-nastaleeq-word-by-word.db",
+      "font": "fonts/indopak-nastaleeq.ttf",
+      "source": "QUL: Indopak 15 lines layout (Qudratullah); IndoPak word-by-word script; Indopak Nastaleeq font",
+      "surahNamesJson": "qul/metadata/surah-names.json",
+      "juzJson": "qul/metadata/juz.json",
+      "reviewedBy": "",
+      "reviewedOn": ""
+    },
+    {
+      "id": "kfgqpc-nastaleeq-15",
+      "script": "indopak",
+      "name": {
+        "en": "KFGQPC Nastaleeq 15 lines",
+        "ur": "۱۵ سطری (شاہ فہد کمپلیکس نستعلیق)"
+      },
+      "layoutDb": "qul/layouts/kfgqpc-nastaleeq-15-lines.db",
+      "scriptDb": "qul/scripts/qpc-nastaleeq-word-by-word.db",
+      "font": "fonts/kfgqpc-nastaleeq.ttf",
+      "source": "QUL: KFGQPC Nastaleeq 15 lines layout; QPC Nastaleeq word-by-word script; KFGQPC Nastaleeq font",
+      "surahNamesJson": "qul/metadata/surah-names.json",
+      "juzJson": "qul/metadata/juz.json",
+      "reviewedBy": "",
+      "reviewedOn": ""
+    },
+    {
+      "id": "indopak-16-taj",
+      "script": "indopak",
+      "name": {
+        "en": "Indo-Pak 16 lines (Taj Company)",
+        "ur": "۱۶ سطری (تاج کمپنی)"
+      },
+      "layoutDb": "qul/layouts/indopak-16-lines-taj-company.db",
+      "scriptDb": "qul/scripts/indopak-nastaleeq-word-by-word.db",
+      "font": "fonts/indopak-nastaleeq.ttf",
+      "source": "QUL: Indopak 16 lines layout (Taj company); IndoPak word-by-word script; Indopak Nastaleeq font",
+      "surahNamesJson": "qul/metadata/surah-names.json",
+      "juzJson": "qul/metadata/juz.json",
+      "reviewedBy": "",
+      "reviewedOn": ""
+    },
+    {
+      "id": "madani-qatar",
+      "script": "madani",
+      "name": {
+        "en": "Mushaf Qatar",
+        "ur": "مصحف قطر"
+      },
+      "layoutDb": "qul/layouts/mushaf-qatar.db",
+      "scriptDb": "qul/scripts/qpc-hafs-word-by-word.db",
+      "font": "fonts/qpc-hafs.ttf",
+      "source": "QUL: Mushaf Qatar layout; QPC Hafs word-by-word script; QPC Hafs font",
+      "surahNamesJson": "qul/metadata/surah-names.json",
+      "juzJson": "qul/metadata/juz.json",
+      "reviewedBy": "",
+      "reviewedOn": ""
+    },
+    {
+      "id": "madani-digital-khatt-v2",
+      "script": "madani",
+      "name": {
+        "en": "Digital Khatt (Madinah 1421H)",
+        "ur": "ڈیجیٹل خط (مدینہ ۱۴۲۱ھ)"
+      },
+      "layoutDb": "qul/layouts/digital-khatt-kfgqpc-v2-1421h.db",
+      "scriptDb": "qul/scripts/digital-khatt-word-by-word.db",
+      "font": "fonts/digital-khatt-v1.otf",
+      "source": "QUL: Digital Khatt (KFGQPC V2 1421H print) layout; Digital Khatt script; Digital Khatt V1 font",
+      "surahNamesJson": "qul/metadata/surah-names.json",
+      "juzJson": "qul/metadata/juz.json",
+      "reviewedBy": "",
+      "reviewedOn": ""
+    },
+    {
+      "id": "madani-qpc-v1",
+      "script": "madani",
+      "rendering": "page-fonts",
+      "name": {
+        "en": "Madinah Mushaf V1 (1405H)",
+        "ur": "مدینہ مصحف (۱۴۰۵ھ)"
+      },
+      "layoutDb": "qul/layouts/kfgqpc-v1-1405h.db",
+      "scriptDb": "qul/scripts/qpc-v1-glyph-word-by-word.db",
+      "pageFontDir": "fonts/qpc-v1",
+      "pageFontPattern": "p{page}.ttf",
+      "source": "QUL: KFGQPC V1 layout (1405H print); QPC V1 glyph word-by-word script; QPC V1 page fonts",
+      "licenseRef": "",
+      "surahNamesJson": "qul/metadata/surah-names.json",
+      "juzJson": "qul/metadata/juz.json",
+      "reviewedBy": "",
+      "reviewedOn": ""
+    },
+    {
+      "id": "madani-qpc-v2",
+      "script": "madani",
+      "rendering": "page-fonts",
+      "name": {
+        "en": "Madinah Mushaf V2 (1421H)",
+        "ur": "مدینہ مصحف (۱۴۲۱ھ)"
+      },
+      "layoutDb": "qul/layouts/kfgqpc-v2-1421h.db",
+      "scriptDb": "qul/scripts/qpc-v2-glyph-word-by-word.db",
+      "pageFontDir": "fonts/qpc-v2",
+      "pageFontPattern": "p{page}.ttf",
+      "source": "QUL: KFGQPC V2 layout (1421H print); QPC V2 glyph word-by-word script; QPC V2 page fonts",
+      "licenseRef": "",
+      "surahNamesJson": "qul/metadata/surah-names.json",
+      "juzJson": "qul/metadata/juz.json",
+      "reviewedBy": "",
+      "reviewedOn": ""
+    },
+    {
+      "id": "madani-qpc-v4-tajweed",
+      "script": "madani",
+      "rendering": "page-fonts",
+      "colourFont": true,
+      "name": {
+        "en": "Madinah Mushaf V4 with tajweed (1441H)",
+        "ur": "مدینہ مصحف تجوید (۱۴۴۱ھ)"
+      },
+      "layoutDb": "qul/layouts/kfgqpc-v4-1441h.db",
+      "scriptDb": "qul/scripts/qpc-v4-tajweed-glyph-word-by-word.db",
+      "pageFontDir": "fonts/qpc-v4-tajweed",
+      "pageFontPattern": "p{page}.ttf",
+      "source": "QUL: KFGQPC V4 layout (1441H print); V4 glyphs with tajweed word-by-word script; QPC V4 Tajweed page fonts",
+      "licenseRef": "",
+      "surahNamesJson": "qul/metadata/surah-names.json",
+      "juzJson": "qul/metadata/juz.json",
+      "reviewedBy": "",
+      "reviewedOn": ""
+    }
+  ],
+  "recitations": [
+    {
+      "id": "example-qari-murattal",
+      "name": {
+        "en": "Qari name (Murattal)",
+        "ur": "قاری کا نام (مرتل)"
+      },
+      "style": "murattal",
+      "segmentsJson": "qul/recitation-with-segments.json",
+      "audioUrlTemplate": "https://YOUR-AUDIO-HOST/qari-folder/{surah3}.mp3",
+      "segmentPositionBase": 1,
+      "source": "Quran Foundation / QUL recitation, surah by surah with segments",
+      "reviewedBy": "",
+      "reviewedOn": ""
+    }
+  ],
+  "translations": [
+    {
+      "id": "taqi-usmani-ur",
+      "lang": "ur",
+      "name": {
+        "en": "Aasan Tarjuma (Mufti Taqi Usmani)",
+        "ur": "آسان ترجمہ (مفتی تقی عثمانی)"
+      },
+      "json": "licensed/taqi-usmani-aasan-tarjuma.json",
+      "tafseerJson": "licensed/taqi-usmani-tawzeeh-ul-quran.json",
+      "source": "File supplied by Maktaba Ma'ariful Quran, Karachi",
+      "licenseRef": "Written permission ref no. …, dated …",
+      "reviewedBy": "",
+      "reviewedOn": ""
+    },
+    {
+      "id": "taqi-usmani-en",
+      "lang": "en",
+      "name": {
+        "en": "The Meanings of the Noble Quran (Mufti Taqi Usmani)",
+        "ur": "انگریزی ترجمہ (مفتی تقی عثمانی)"
+      },
+      "json": "licensed/taqi-usmani-english.json",
+      "source": "File supplied by Maktaba Ma'ariful Quran, Karachi",
+      "licenseRef": "Written permission ref no. …, dated …",
+      "reviewedBy": "",
+      "reviewedOn": ""
+    }
+  ]
+}

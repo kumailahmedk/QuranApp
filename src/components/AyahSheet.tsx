@@ -1,0 +1,326 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+
+import {
+  getAyahWords,
+  getSimilarPhrases,
+  getTafsir,
+  getTranslation,
+  type AyahTafsir,
+  type AyahTranslation,
+  type PhrasePlace,
+  type SimilarPhrase,
+} from '../content/db';
+import { installPack } from '../content/packs';
+import type { MushafEntry, MutashabihatEntry, TafsirEntry, TranslationEntry } from '../content/types';
+import { useT } from '../i18n/strings';
+import { useSettings } from '../store/settings';
+import { usePalette } from '../theme/usePalette';
+
+type Tab = 'tarjuma' | 'tafseer' | 'mutashabihat';
+type Ayah = { surah: number; ayah: number };
+
+/** Loads a value for a key and forgets it when the key changes. */
+function useLoad<T>(key: string | null, load: (() => Promise<T>) | null): { value: T | null; loading: boolean } {
+  const [state, setState] = useState<{ key: string; value: T | null } | null>(null);
+  useEffect(() => {
+    if (!key || !load) return;
+    let cancelled = false;
+    load()
+      .then((value) => !cancelled && setState({ key, value }))
+      .catch(() => !cancelled && setState({ key, value: null }));
+    return () => {
+      cancelled = true;
+    };
+    // `load` is rebuilt every render; the key says when the data really changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const fresh = state && state.key === key;
+  return { value: fresh ? state.value : null, loading: !!key && !!load && !fresh };
+}
+
+export function AyahSheet({
+  ayah,
+  mushaf,
+  mushafFontFamily,
+  translation,
+  translationInstalled,
+  tafsir,
+  tafsirInstalled,
+  tafsirChoices,
+  mutashabihat,
+  mutashabihatInstalled,
+  surahName,
+  onClose,
+  onPlayFromHere,
+  onToggleBookmark,
+  onGoToAyah,
+  bookmarked,
+}: {
+  ayah: Ayah | null;
+  mushaf: MushafEntry;
+  /** Font of the whole mushaf; undefined for page-font mushafs, which cannot draw words off their page. */
+  mushafFontFamily: string | undefined;
+  translation: TranslationEntry | undefined;
+  translationInstalled: boolean;
+  tafsir: TafsirEntry | undefined;
+  tafsirInstalled: boolean;
+  tafsirChoices: TafsirEntry[];
+  mutashabihat: MutashabihatEntry | undefined;
+  mutashabihatInstalled: boolean;
+  surahName: (n: number) => string;
+  onClose: () => void;
+  onPlayFromHere: () => void;
+  onToggleBookmark: () => void;
+  onGoToAyah: (a: Ayah) => void;
+  bookmarked: boolean;
+}) {
+  const t = useT();
+  const p = usePalette();
+  const settings = useSettings();
+  const [tab, setTab] = useState<Tab>('tarjuma');
+  const [installing, setInstalling] = useState<string | null>(null);
+  const [installError, setInstallError] = useState(false);
+
+  const ref = ayah ? `${ayah.surah}:${ayah.ayah}` : null;
+  const tr = useLoad<AyahTranslation | null>(
+    ref && translation && translationInstalled ? `${translation.id}/${ref}` : null,
+    ayah && translation ? () => getTranslation(translation.db.file, ayah.surah, ayah.ayah) : null,
+  );
+  const tf = useLoad<AyahTafsir | null>(
+    ref && tab === 'tafseer' && tafsir && tafsirInstalled ? `${tafsir.id}/${ref}` : null,
+    ayah && tafsir ? () => getTafsir(tafsir.db.file, ayah.surah, ayah.ayah) : null,
+  );
+  const mt = useLoad<{ phrases: SimilarPhrase[]; words: Map<string, { position: number; text: string }[]> } | null>(
+    ref && tab === 'mutashabihat' && mutashabihat && mutashabihatInstalled ? `${mutashabihat.id}/${mushaf.id}/${ref}` : null,
+    ayah && mutashabihat
+      ? async () => {
+          const phrases = await getSimilarPhrases(mutashabihat.db.file, ayah.surah, ayah.ayah);
+          const words = new Map<string, { position: number; text: string }[]>();
+          // Page-font mushafs store glyph codes that only their own page's font can draw.
+          if (mushaf.rendering === 'font') {
+            const keys = new Set<string>([`${ayah.surah}:${ayah.ayah}`]);
+            for (const ph of phrases) for (const o of ph.others) keys.add(`${o.surah}:${o.ayah}`);
+            for (const k of keys) {
+              const [s, a] = k.split(':').map(Number);
+              words.set(k, await getAyahWords(mushaf.db.file, s, a));
+            }
+          }
+          return { phrases, words };
+        }
+      : null,
+  );
+
+  if (!ayah) return null;
+
+  const rtl = (lang: string | undefined) => lang === 'ur';
+  const prose = (lang: string | undefined) => [
+    styles.body,
+    { color: p.text, textAlign: rtl(lang) ? 'right' : 'left', writingDirection: rtl(lang) ? 'rtl' : 'ltr' } as const,
+  ];
+  const quiet = (msg: string) => <Text style={[styles.body, { color: p.quietText }]}>{msg}</Text>;
+  const spinner = <ActivityIndicator color={p.accent} style={{ marginTop: 24 }} />;
+
+  const chooseTafsir = (entry: TafsirEntry) => {
+    setInstalling(entry.id);
+    setInstallError(false);
+    installPack(entry.db)
+      .then(() => settings.set({ tafsirByLang: { ...settings.tafsirByLang, [settings.language]: entry.id } }))
+      .catch(() => setInstallError(true))
+      .finally(() => setInstalling(null));
+  };
+
+  const tafsirPicker = (
+    <View>
+      <Text style={[styles.body, { color: p.quietText, marginBottom: 8 }]}>{t.chooseTafsir}</Text>
+      {tafsirChoices.length === 0 ? quiet(t.tafseerNotAvailable) : null}
+      {tafsirChoices.map((c) => (
+        <Pressable
+          key={c.id}
+          disabled={!!installing}
+          onPress={() => chooseTafsir(c)}
+          style={[styles.choice, { borderColor: p.cardBorder, backgroundColor: p.background }]}
+        >
+          <Text style={{ color: p.text, fontWeight: '600', fontSize: 16 }}>{c.name[settings.language]}</Text>
+          <Text style={{ color: p.quietText, fontSize: 13 }}>
+            {installing === c.id ? t.downloading : `${(c.db.size / 1_000_000).toFixed(0)} MB`}
+          </Text>
+        </Pressable>
+      ))}
+      {installError ? <Text style={{ color: p.danger, marginTop: 6 }}>{t.noInternet}</Text> : null}
+    </View>
+  );
+
+  const phraseText = (place: PhrasePlace, highlight: boolean) => {
+    const words = mt.value?.words.get(`${place.surah}:${place.ayah}`);
+    if (!words || words.length === 0) return null;
+    return (
+      <Text style={[styles.arabic, { color: p.text, fontFamily: mushafFontFamily }]}>
+        {words.map((w, i) => {
+          const inPhrase = w.position >= place.from && w.position <= place.to;
+          return (
+            <Text
+              key={w.position}
+              style={inPhrase && highlight ? { color: p.accent, backgroundColor: p.wordHighlight } : inPhrase ? { color: p.accent } : undefined}
+            >
+              {i > 0 ? ' ' : ''}
+              {w.text}
+            </Text>
+          );
+        })}
+      </Text>
+    );
+  };
+
+  const content = () => {
+    if (tab === 'tarjuma') {
+      if (!translation || !translationInstalled) return quiet(t.tarjumaNotInstalled);
+      if (tr.loading) return spinner;
+      return (
+        <>
+          <Text style={prose(translation.lang)}>{tr.value?.text ?? ''}</Text>
+          {tr.value?.footnotes ? (
+            <View style={[styles.notes, { borderColor: p.cardBorder }]}>
+              <Text style={[styles.notesTitle, { color: p.quietText }]}>{t.footnotes}</Text>
+              <Text style={[prose(translation.lang), styles.note]}>{tr.value.footnotes}</Text>
+            </View>
+          ) : null}
+          <Text style={[styles.source, { color: p.quietText }]}>
+            {translation.name[settings.language]} · {t.source}: {translation.source}
+            {translation.reviewedBy ? ` · ${t.reviewedBy}: ${translation.reviewedBy}` : ''}
+          </Text>
+        </>
+      );
+    }
+    if (tab === 'tafseer') {
+      if (!tafsir || !tafsirInstalled) return tafsirPicker;
+      if (tf.loading) return spinner;
+      if (!tf.value) return quiet(t.tafseerNotAvailable);
+      const range =
+        tf.value.fromAyah !== tf.value.toAyah ? t.tafsirCovers(tf.value.surah, tf.value.fromAyah, tf.value.toAyah) : null;
+      return (
+        <>
+          <Pressable onPress={() => settings.set({ tafsirByLang: { ...settings.tafsirByLang, [settings.language]: undefined } })}>
+            <Text style={[styles.changeLink, { color: p.accent }]}>
+              {tafsir.name[settings.language]} · {t.change}
+            </Text>
+          </Pressable>
+          {range ? <Text style={[styles.rangeNote, { color: p.quietText }]}>{range}</Text> : null}
+          <Text style={prose(tafsir.lang)}>{tf.value.text}</Text>
+          <Text style={[styles.source, { color: p.quietText }]}>
+            {t.source}: {tafsir.source}
+          </Text>
+        </>
+      );
+    }
+    // mutashabihat
+    if (!mutashabihat) return quiet(t.mutashabihatNotInstalled);
+    if (!mutashabihatInstalled) return quiet(t.mutashabihatNotInstalled);
+    if (mt.loading) return spinner;
+    const phrases = mt.value?.phrases ?? [];
+    if (phrases.length === 0) return quiet(t.noMutashabihat);
+    return (
+      <>
+        <Text style={[styles.body, { color: p.quietText, marginBottom: 6 }]}>{t.mutashabihatHint}</Text>
+        {phrases.map((ph) => (
+          <View key={`${ph.id}-${ph.here.from}`} style={[styles.phrase, { borderColor: p.cardBorder, backgroundColor: p.background }]}>
+            {phraseText(ph.here, true)}
+            <Text style={[styles.phraseMeta, { color: p.quietText }]}>{t.repeatsIn(ph.count, ph.surahs)}</Text>
+            {ph.others.map((o) => (
+              <Pressable
+                key={`${o.surah}:${o.ayah}:${o.from}`}
+                onPress={() => onGoToAyah({ surah: o.surah, ayah: o.ayah })}
+                style={[styles.place, { borderColor: p.cardBorder }]}
+              >
+                <Text style={[styles.placeRef, { color: p.accent }]}>
+                  {surahName(o.surah)} · {o.surah}:{o.ayah} ›
+                </Text>
+                {phraseText(o, false)}
+              </Pressable>
+            ))}
+          </View>
+        ))}
+        <Text style={[styles.source, { color: p.quietText }]}>
+          {t.source}: {mutashabihat.source}
+        </Text>
+      </>
+    );
+  };
+
+  const share = () => {
+    const where = `${surahName(ayah.surah)} ${ayah.surah}:${ayah.ayah}`;
+    const body = tr.value?.text ? `${tr.value.text}\n\n— ${where}\n${translation?.name.en ?? ''}` : where;
+    Share.share({ message: body }).catch(() => undefined);
+  };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} />
+      <View style={[styles.sheet, { backgroundColor: p.card, direction: settings.language === 'ur' ? 'rtl' : 'ltr' }]}>
+        <View style={[styles.handle, { backgroundColor: p.cardBorder }]} />
+        <View style={styles.headRow}>
+          <Text style={[styles.heading, { color: p.text }]}>
+            {surahName(ayah.surah)} · {t.ayah} {ayah.ayah}
+          </Text>
+          <Pressable accessibilityLabel={t.close} onPress={onClose} hitSlop={10}>
+            <Text style={{ color: p.quietText, fontSize: 22 }}>✕</Text>
+          </Pressable>
+        </View>
+        <View style={[styles.tabs, { backgroundColor: p.background }]}>
+          {(['tarjuma', 'tafseer', 'mutashabihat'] as Tab[]).map((k) => (
+            <Pressable
+              key={k}
+              onPress={() => setTab(k)}
+              style={[styles.tab, { backgroundColor: tab === k ? p.accent : 'transparent' }]}
+            >
+              <Text style={{ color: tab === k ? p.accentText : p.quietText, fontWeight: '700' }}>{t[k]}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: 8 }}>
+          {content()}
+        </ScrollView>
+        <View style={[styles.actions, { borderColor: p.cardBorder }]}>
+          <Action icon="▶" label={t.playFromHere} color={p.accent} onPress={onPlayFromHere} />
+          <Action icon={bookmarked ? '★' : '☆'} label={bookmarked ? t.bookmarked : t.bookmark} color={p.accent} onPress={onToggleBookmark} />
+          <Action icon="⤴" label={t.share} color={p.accent} onPress={share} />
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function Action({ icon, label, color, onPress }: { icon: string; label: string; color: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.action}>
+      <Text style={{ color, fontSize: 20 }}>{icon}</Text>
+      <Text style={{ color, fontWeight: '600', fontSize: 13 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
+  sheet: { maxHeight: '80%', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 18, paddingTop: 8 },
+  handle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, marginBottom: 8 },
+  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  heading: { fontSize: 17, fontWeight: '700' },
+  tabs: { flexDirection: 'row', borderRadius: 12, padding: 4, marginBottom: 10 },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 9 },
+  scroll: { flexGrow: 0, minHeight: 160 },
+  body: { fontSize: 18, lineHeight: 34 },
+  notes: { marginTop: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  notesTitle: { fontSize: 13, fontWeight: '700', marginBottom: 4 },
+  note: { fontSize: 15, lineHeight: 28 },
+  source: { fontSize: 12, marginTop: 14 },
+  changeLink: { fontSize: 14, fontWeight: '600', marginBottom: 6 },
+  rangeNote: { fontSize: 13, marginBottom: 8 },
+  choice: { borderWidth: 1, borderRadius: 12, padding: 14, marginBottom: 8 },
+  phrase: { borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12 },
+  phraseMeta: { fontSize: 13, marginTop: 4, marginBottom: 6 },
+  place: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 8 },
+  placeRef: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
+  arabic: { fontSize: 22, lineHeight: 42, textAlign: 'right', writingDirection: 'rtl' },
+  actions: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  action: { alignItems: 'center', paddingHorizontal: 12, gap: 2 },
+});
