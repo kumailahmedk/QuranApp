@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { DedicationSplash } from '../components/Dedication';
 import { useSettings } from '../store/settings';
 
 export default function RootLayout() {
@@ -17,6 +18,7 @@ export default function RootLayout() {
         <Stack.Screen name="contents" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
       </Stack>
+      <DedicationSplash />
     </SafeAreaProvider>
   );
 }

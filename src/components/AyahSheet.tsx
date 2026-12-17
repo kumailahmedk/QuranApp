@@ -56,6 +56,7 @@ export function AyahSheet({
   onToggleBookmark,
   onGoToAyah,
   bookmarked,
+  arabic,
 }: {
   ayah: Ayah | null;
   mushaf: MushafEntry;
@@ -74,6 +75,8 @@ export function AyahSheet({
   onToggleBookmark: () => void;
   onGoToAyah: (a: Ayah) => void;
   bookmarked: boolean;
+  /** The ayah in Arabic, from the page the reader is on, drawn in that page's font. */
+  arabic: { words: { id: number; text: string }[]; fontFamily: string | null } | null;
 }) {
   const t = useT();
   const p = usePalette();
@@ -125,7 +128,7 @@ export function AyahSheet({
     setInstalling(entry.id);
     setInstallError(false);
     installPack(entry.db)
-      .then(() => settings.set({ tafsirByLang: { ...settings.tafsirByLang, [settings.language]: entry.id } }))
+      .then(() => settings.set({ tafsirByLang: { ...settings.tafsirByLang, [settings.textLang]: entry.id } }))
       .catch(() => setInstallError(true))
       .finally(() => setInstalling(null));
   };
@@ -172,6 +175,26 @@ export function AyahSheet({
     );
   };
 
+  const langChips =
+    tab === 'mutashabihat' ? null : (
+      <View style={styles.langRow}>
+        {(
+          [
+            ['ur', 'اردو'],
+            ['en', 'English'],
+          ] as const
+        ).map(([code, label]) => (
+          <Pressable
+            key={code}
+            onPress={() => settings.set({ textLang: code })}
+            style={[styles.langChip, { borderColor: p.accent, backgroundColor: settings.textLang === code ? p.accent : 'transparent' }]}
+          >
+            <Text style={{ color: settings.textLang === code ? p.accentText : p.accent, fontWeight: '700', fontSize: 13 }}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    );
+
   const content = () => {
     if (tab === 'tarjuma') {
       if (!translation || !translationInstalled) return quiet(t.tarjumaNotInstalled);
@@ -200,7 +223,7 @@ export function AyahSheet({
         tf.value.fromAyah !== tf.value.toAyah ? t.tafsirCovers(tf.value.surah, tf.value.fromAyah, tf.value.toAyah) : null;
       return (
         <>
-          <Pressable onPress={() => settings.set({ tafsirByLang: { ...settings.tafsirByLang, [settings.language]: undefined } })}>
+          <Pressable onPress={() => settings.set({ tafsirByLang: { ...settings.tafsirByLang, [settings.textLang]: undefined } })}>
             <Text style={[styles.changeLink, { color: p.accent }]}>
               {tafsir.name[settings.language]} · {t.change}
             </Text>
@@ -278,6 +301,15 @@ export function AyahSheet({
           ))}
         </View>
         <ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: 8 }}>
+          {arabic && arabic.words.length > 0 ? (
+            <Text
+              allowFontScaling={false}
+              style={[styles.ayahArabic, { color: p.text, fontFamily: arabic.fontFamily ?? undefined, borderColor: p.cardBorder }]}
+            >
+              {arabic.words.map((w) => w.text).join(' ')}
+            </Text>
+          ) : null}
+          {langChips}
           {content()}
         </ScrollView>
         <View style={[styles.actions, { borderColor: p.cardBorder }]}>
@@ -320,6 +352,9 @@ const styles = StyleSheet.create({
   phraseMeta: { fontSize: 13, marginTop: 4, marginBottom: 6 },
   place: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 8 },
   placeRef: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
+  ayahArabic: { fontSize: 26, lineHeight: 50, textAlign: 'right', writingDirection: 'rtl', paddingBottom: 8, marginBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  langRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+  langChip: { borderWidth: 1.5, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 5 },
   arabic: { fontSize: 22, lineHeight: 42, textAlign: 'right', writingDirection: 'rtl' },
   actions: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
   action: { alignItems: 'center', paddingHorizontal: 12, gap: 2 },

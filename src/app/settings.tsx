@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { DedicationText } from '../components/Dedication';
 import { MushafPicker } from '../components/MushafPicker';
 import { Hint, OptionCard, Screen } from '../components/ui';
 import { installPacks } from '../content/packs';
@@ -16,7 +17,11 @@ const reportEmail = (Constants.expoConfig?.extra as { reportEmail?: string } | u
 
 function Section({ title }: { title: string }) {
   const p = usePalette();
-  return <Text style={[styles.section, { color: p.quietText }]}>{title}</Text>;
+  return (
+    <View style={[styles.sectionRow, { borderColor: p.gold }]}>
+      <Text style={[styles.section, { color: p.accent }]}>{title}</Text>
+    </View>
+  );
 }
 
 export default function Settings() {
@@ -43,6 +48,12 @@ export default function Settings() {
 
   return (
     <Screen>
+      <View style={[styles.header, { backgroundColor: p.bar }]}>
+        <Text style={[styles.headerTitle, { color: p.barText }]}>⚙ {t.settings}</Text>
+        <Pressable accessibilityLabel={t.close} onPress={close} hitSlop={10}>
+          <Text style={{ color: p.barText, fontSize: 22 }}>✕</Text>
+        </Pressable>
+      </View>
       <ScrollView contentContainerStyle={styles.content}>
         <Section title={t.language} />
         <View style={styles.rowOptions}>
@@ -72,8 +83,25 @@ export default function Settings() {
         </View>
 
         <View style={[styles.switchRow, { borderColor: p.cardBorder }]}>
+          <Text style={{ color: p.text, fontSize: 16 }}>{t.lineMarks}</Text>
+          <Switch
+            value={s.lineMarks}
+            onValueChange={(lineMarks) => s.set({ lineMarks })}
+            trackColor={{ true: p.accent, false: p.cardBorder }}
+          />
+        </View>
+        <View style={[styles.switchRow, { borderColor: p.cardBorder }]}>
+          <Text style={{ color: p.text, fontSize: 16 }}>{t.lineNumbers}</Text>
+          <Switch
+            value={s.lineNumbers}
+            onValueChange={(lineNumbers) => s.set({ lineNumbers })}
+            trackColor={{ true: p.accent, false: p.cardBorder }}
+          />
+        </View>
+
+        <View style={[styles.switchRow, { borderColor: p.cardBorder }]}>
           <Text style={{ color: p.text, fontSize: 16 }}>{t.nightMode}</Text>
-          <Switch value={s.night} onValueChange={(night) => s.set({ night })} />
+          <Switch value={s.night} onValueChange={(night) => s.set({ night })} trackColor={{ true: p.accent, false: p.cardBorder }} />
         </View>
 
         <View style={[styles.switchRow, { borderColor: p.cardBorder }]}>
@@ -100,19 +128,37 @@ export default function Settings() {
           />
         ))}
 
+        <Section title={t.tarjumaLanguage} />
+        <View style={styles.chips}>
+          {(
+            [
+              ['ur', 'اردو'],
+              ['en', 'English'],
+            ] as const
+          ).map(([code, label]) => (
+            <Pressable
+              key={code}
+              onPress={() => s.set({ textLang: code })}
+              style={[styles.chip, { borderColor: p.accent, backgroundColor: s.textLang === code ? p.accent : 'transparent' }]}
+            >
+              <Text style={{ color: s.textLang === code ? p.accentText : p.accent, fontWeight: '700' }}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+
         <Section title={t.tarjuma} />
-        {(manifest?.translations.filter((x) => x.lang === s.language) ?? []).length === 0 ? (
+        {(manifest?.translations.filter((x) => x.lang === s.textLang) ?? []).length === 0 ? (
           <Hint>{t.tarjumaNotInstalled}</Hint>
         ) : (
           manifest!.translations
-            .filter((x) => x.lang === s.language)
+            .filter((x) => x.lang === s.textLang)
             .map((tr) => (
               <OptionCard
                 key={tr.id}
                 title={tr.name[s.language]}
-                subtitle={tr.source}
-                selected={(s.translationByLang[s.language] ?? manifest!.translations.find((x) => x.lang === s.language)?.id) === tr.id}
-                onPress={() => s.set({ translationByLang: { ...s.translationByLang, [s.language]: tr.id } })}
+                subtitle={`${(tr.db.size / 1_000_000).toFixed(1)} MB · ${isInstalled(installed, tr.db) ? '✓' : t.download}`}
+                selected={(s.translationByLang[s.textLang] ?? manifest!.translations.find((x) => x.lang === s.textLang)?.id) === tr.id}
+                onPress={() => s.set({ translationByLang: { ...s.translationByLang, [s.textLang]: tr.id } })}
               />
             ))
         )}
@@ -120,20 +166,25 @@ export default function Settings() {
         <Section title={t.tafsirSection} />
         <OptionCard
           title={t.tafsirNone}
-          selected={!s.tafsirByLang[s.language]}
-          onPress={() => s.set({ tafsirByLang: { ...s.tafsirByLang, [s.language]: undefined } })}
+          selected={!s.tafsirByLang[s.textLang]}
+          onPress={() => s.set({ tafsirByLang: { ...s.tafsirByLang, [s.textLang]: undefined } })}
         />
         {(manifest?.tafsirs ?? [])
-          .filter((x) => x.lang === s.language)
+          .filter((x) => x.lang === s.textLang)
           .map((tf) => (
             <OptionCard
               key={tf.id}
               title={tf.name[s.language]}
               subtitle={`${(tf.db.size / 1_000_000).toFixed(0)} MB · ${isInstalled(installed, tf.db) ? '✓' : t.download}`}
-              selected={s.tafsirByLang[s.language] === tf.id}
-              onPress={() => s.set({ tafsirByLang: { ...s.tafsirByLang, [s.language]: tf.id } })}
+              selected={s.tafsirByLang[s.textLang] === tf.id}
+              onPress={() => s.set({ tafsirByLang: { ...s.tafsirByLang, [s.textLang]: tf.id } })}
             />
           ))}
+
+        <Section title={t.dedicationSection} />
+        <View style={[styles.dedication, { backgroundColor: p.card, borderColor: p.gold }]}>
+          <DedicationText />
+        </View>
 
         <Section title={t.about} />
         {manifest
@@ -178,8 +229,13 @@ export default function Settings() {
 
 const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 48 },
-  section: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', marginTop: 20, marginBottom: 8 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 14 },
+  headerTitle: { fontSize: 19, fontWeight: '700' },
+  sectionRow: { borderStartWidth: 3, paddingStart: 8, marginTop: 24, marginBottom: 10 },
+  section: { fontSize: 15, fontWeight: '700' },
   rowOptions: { gap: 0 },
+  chips: { flexDirection: 'row', gap: 8, marginBottom: 4 },
+  chip: { borderWidth: 1.5, borderRadius: 18, paddingHorizontal: 18, paddingVertical: 8 },
   switchRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -189,6 +245,7 @@ const styles = StyleSheet.create({
   },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   stepBtn: { fontSize: 24, fontWeight: '700', paddingHorizontal: 6 },
+  dedication: { borderWidth: 1.5, borderRadius: 14, paddingVertical: 20, paddingHorizontal: 16 },
   about: { paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   done: { marginTop: 24, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
 });

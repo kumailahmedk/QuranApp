@@ -11,36 +11,52 @@ export type Palette = {
   ayahHighlight: string;
   wordHighlight: string;
   danger: string;
+  /** Gold used for the page frame, surah bands and ornaments. */
+  gold: string;
+  /** Faint ruled line under each mushaf line. */
+  ruleLine: string;
+  /** Top bar of the reader. */
+  bar: string;
+  barText: string;
 };
 
+// Contrast: text on page is above 15:1 in both themes, accent on white and accentText on accent above 7:1.
 export const light: Palette = {
-  background: '#F4F1EA',
-  page: '#FFFDF7',
-  pageBorder: '#D9CFB8',
-  text: '#1B1B1B',
-  quietText: '#6B6457',
-  accent: '#1F6F5C',
+  background: '#F2EEE4',
+  page: '#FFFCF3',
+  pageBorder: '#C9A961',
+  text: '#141414',
+  quietText: '#5A5446',
+  accent: '#0D5A48',
   accentText: '#FFFFFF',
   card: '#FFFFFF',
-  cardBorder: '#E2DBCB',
-  ayahHighlight: 'rgba(31,111,92,0.10)',
-  wordHighlight: 'rgba(214,160,40,0.45)',
+  cardBorder: '#E2D8C2',
+  ayahHighlight: 'rgba(13,90,72,0.12)',
+  wordHighlight: 'rgba(201,160,70,0.55)',
   danger: '#B3261E',
+  gold: '#A9842E',
+  ruleLine: 'rgba(169,132,46,0.32)',
+  bar: '#0D5A48',
+  barText: '#FFFFFF',
 };
 
 export const dark: Palette = {
-  background: '#101312',
-  page: '#171B1A',
-  pageBorder: '#2B3331',
-  text: '#ECE7DC',
-  quietText: '#A49D8F',
-  accent: '#5FBFA4',
-  accentText: '#0E1514',
-  card: '#1C2120',
-  cardBorder: '#2E3634',
-  ayahHighlight: 'rgba(95,191,164,0.16)',
-  wordHighlight: 'rgba(214,160,40,0.45)',
+  background: '#0A0E0D',
+  page: '#111715',
+  pageBorder: '#8C7440',
+  text: '#F3EFE4',
+  quietText: '#B7B0A1',
+  accent: '#6FD3B5',
+  accentText: '#04110D',
+  card: '#18201E',
+  cardBorder: '#2B3532',
+  ayahHighlight: 'rgba(111,211,181,0.18)',
+  wordHighlight: 'rgba(214,176,90,0.50)',
   danger: '#F2B8B5',
+  gold: '#D6B05A',
+  ruleLine: 'rgba(214,176,90,0.26)',
+  bar: '#0E2621',
+  barText: '#F3EFE4',
 };
 
 /**

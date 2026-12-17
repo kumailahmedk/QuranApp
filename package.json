@@ -13,6 +13,7 @@
     "expo-font": "~58.0.12",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.1.0",
+    "expo-splash-screen": "~58.0.15",
     "expo-sqlite": "~58.0.19",
     "expo-status-bar": "~58.0.6",
     "react": "19.3.0",
@@ -37,7 +38,8 @@
     "content:keys": "node scripts/generate-keys.mjs",
     "content:build": "node scripts/build-content.mjs",
     "content:test": "node scripts/test-content.mjs",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "content:deploy": "bash scripts/deploy-content.sh"
   },
   "private": true,
   "engines": {

@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0D5A48",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -35,11 +35,24 @@
         }
       ],
       "expo-asset",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#0D5A48",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#0A1F1A"
+          }
+        }
+      ]
     ],
     "scheme": "quranmajeed",
     "extra": {
-      "contentBaseUrl": "https://kumailahmedk.github.io/quran-content/",
+      "contentBaseUrl": "https://quran-content-kumail.pages.dev/",
       "contentPublicKey": "fa8821cb664ee8502da066ffe6a7324013e784cad8d837f99a87f6c91b0dc379",
       "reportEmail": "",
       "allowDraftContent": true

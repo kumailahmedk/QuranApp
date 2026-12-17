@@ -4,11 +4,22 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 export type Language = 'ur' | 'en';
 export type PageStyle = 'colour' | 'bw';
+export type ViewMode = 'mushaf' | 'tarjuma';
 
 export type Bookmark = { page: number; createdAt: number };
 
 type SettingsState = {
   language: Language;
+  /** Language of the tarjuma and tafseer, chosen apart from the app language. Urdu by default. */
+  textLang: Language;
+  /** Mushaf pages, or each ayah with its tarjuma underneath. */
+  viewMode: ViewMode;
+  /** Faint ruled line under each mushaf line, like a printed copy. */
+  lineMarks: boolean;
+  /** Line numbers in the page margin, for hifz. */
+  lineNumbers: boolean;
+  /** The long-press tip has been closed. */
+  tipSeen: boolean;
   /** Chosen QUL layout (pack id). Several layouts can share a line count, so the id is stored. */
   mushafId: string | null;
   pageStyle: PageStyle;
@@ -34,6 +45,11 @@ export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
       language: 'ur',
+      textLang: 'ur',
+      viewMode: 'mushaf',
+      lineMarks: true,
+      lineNumbers: false,
+      tipSeen: false,
       mushafId: null,
       pageStyle: 'colour',
       night: false,
@@ -60,7 +76,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: 'settings-v1',
-      version: 3,
+      version: 5,
       // v1 stored a line count (13/15/16); v2 stores the chosen layout's id.
       migrate: (persisted, version) => {
         const s = (persisted ?? {}) as Record<string, unknown>;
@@ -70,6 +86,14 @@ export const useSettings = create<SettingsState>()(
           s.onboarded = false;
         }
         if (version < 3) s.tafsirByLang = {};
+        if (version < 5) {
+          s.lineMarks = true;
+          s.lineNumbers = false;
+        }
+        if (version < 4) {
+          s.textLang = 'ur';
+          s.viewMode = 'mushaf';
+        }
         return s as unknown as SettingsState;
       },
       storage: createJSONStorage(() => AsyncStorage),

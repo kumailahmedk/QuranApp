@@ -8,14 +8,15 @@ export function useActiveContent() {
   const installed = useContent((s) => s.installed);
   const mushafId = useSettings((s) => s.mushafId);
   const reciterId = useSettings((s) => s.reciterId);
-  const language = useSettings((s) => s.language);
+  // Tarjuma and tafseer follow their own language, not the app language.
+  const textLang = useSettings((s) => s.textLang);
   const translationByLang = useSettings((s) => s.translationByLang);
   const tafsirByLang = useSettings((s) => s.tafsirByLang);
 
   const mushaf = findMushaf(manifest, mushafId);
   const recitation = findRecitation(manifest, reciterId);
-  const translation = findTranslation(manifest, language, translationByLang[language]);
-  const tafsir = findTafsir(manifest, language, tafsirByLang[language]);
+  const translation = findTranslation(manifest, textLang, translationByLang[textLang]);
+  const tafsir = findTafsir(manifest, textLang, tafsirByLang[textLang]);
   const mutashabihat = manifest?.mutashabihat ?? undefined;
 
   // Page fonts (KFGQPC V1/V2/V4) are fetched page by page as the reader opens them,

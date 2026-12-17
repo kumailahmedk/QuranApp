@@ -15,6 +15,7 @@ import { AyahSheet } from '../components/AyahSheet';
 import { JumpBar } from '../components/JumpBar';
 import { MushafPage } from '../components/MushafPage';
 import { PlayerBar } from '../components/PlayerBar';
+import { TranslationPage } from '../components/TranslationPage';
 import { Loading, Screen } from '../components/ui';
 import { getJuzStarts, getMeta, getPage, getSurahs, pageOfAyah } from '../content/db';
 import type { MushafEntry, Page, Surah, Word } from '../content/types';
@@ -42,6 +43,7 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
   const settings = useSettings();
   const { sync, retry } = useBackgroundSync();
   const total = mushaf.pages;
+  const tarjumaView = settings.viewMode === 'tarjuma';
 
   const [listHeight, setListHeight] = useState(0);
   const [pages, setPages] = useState<Map<number, Page>>(new Map());
@@ -145,6 +147,15 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
 
   const bookmarked = (settings.bookmarks[mushaf.id] ?? []).some((b) => b.page === currentPage);
 
+  // The selected ayah's words on the current page, for the top of the ayah sheet.
+  const selectedArabic = useMemo(() => {
+    if (!selected) return null;
+    const words = (pages.get(currentPage)?.lines.flatMap((l) => l.words) ?? []).filter(
+      (w) => w.surah === selected.surah && w.ayah === selected.ayah,
+    );
+    return { words: words.map((w) => ({ id: w.id, text: w.text })), fontFamily: fontFor(currentPage) };
+  }, [selected, pages, currentPage, fontFor]);
+
   // Surah and para shown in the jump bar: taken from the page itself once it is loaded,
   // otherwise from the surah start pages.
   const currentPlace = useMemo(() => {
@@ -158,12 +169,18 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
 
   return (
     <Screen>
-      <View style={[styles.topBar, { borderColor: palette.cardBorder }]}>
-        <TopButton icon="☰" label={t.contents} color={palette.accent} onPress={() => router.push('/contents')} />
+      <View style={[styles.topBar, { backgroundColor: palette.bar, borderColor: palette.bar }]}>
+        <TopButton icon="☰" label={t.contents} color={palette.barText} onPress={() => router.push('/contents')} />
+        <TopButton
+          icon={tarjumaView ? '▤' : '☷'}
+          label={tarjumaView ? t.mushafView : t.tarjumaView}
+          color={palette.barText}
+          onPress={() => settings.set({ viewMode: tarjumaView ? 'mushaf' : 'tarjuma' })}
+        />
         <TopButton
           icon={hideText ? '◉' : '◎'}
           label={hideText ? t.showText : t.hifzTest}
-          color={palette.accent}
+          color={palette.barText}
           onPress={() => {
             setHideText(!hideText);
             setRevealedOn({ page: currentPage, lines: new Set() });
@@ -172,10 +189,10 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
         <TopButton
           icon={bookmarked ? '★' : '☆'}
           label={bookmarked ? t.bookmarked : t.bookmark}
-          color={palette.accent}
+          color={palette.barText}
           onPress={() => settings.toggleBookmark(mushaf.id, currentPage)}
         />
-        <TopButton icon="⚙" label={t.settings} color={palette.accent} onPress={() => router.push('/settings')} />
+        <TopButton icon="⚙" label={t.settings} color={palette.barText} onPress={() => router.push('/settings')} />
       </View>
       <JumpBar
         surahs={surahs}
@@ -186,6 +203,14 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
         totalPages={total}
         onGoToPage={(n) => goTo(n)}
       />
+      {!settings.tipSeen && !tarjumaView ? (
+        <View style={[styles.tip, { backgroundColor: palette.ayahHighlight, borderColor: palette.accent }]}>
+          <Text style={[styles.tipText, { color: palette.text }]}>💡 {t.longPressTip}</Text>
+          <Pressable onPress={() => settings.set({ tipSeen: true })} style={[styles.tipBtn, { backgroundColor: palette.accent }]}>
+            <Text style={{ color: palette.accentText, fontWeight: '700' }}>{t.gotIt}</Text>
+          </Pressable>
+        </View>
+      ) : null}
       {manifest?.draft ? (
         <Text style={[styles.syncBar, { color: palette.danger }]}>{t.draftContent}</Text>
       ) : null}
@@ -219,7 +244,7 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
             maxToRenderPerBatch={2}
             onViewableItemsChanged={onViewable}
             viewabilityConfig={VIEWABILITY}
-            extraData={[pages, audio.now, selected, hideText, revealed, fontFor(currentPage), fontFor(basmallahPage), settings.pageStyle, settings.fontScale, palette, juz, surahs]}
+            extraData={[settings.lineMarks, settings.lineNumbers, tarjumaView, translation, translationReady, pages, audio.now, selected, hideText, revealed, fontFor(currentPage), fontFor(basmallahPage), settings.pageStyle, settings.fontScale, palette, juz, surahs]}
             renderItem={({ item: pageNo }) => {
               const page = pages.get(pageNo);
               if (!page) {
@@ -230,6 +255,29 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
                 );
               }
               const header = headerFor(pageNo);
+              if (tarjumaView) {
+                return (
+                  <TranslationPage
+                    page={page}
+                    width={width}
+                    height={listHeight}
+                    fontFamily={fontFor(pageNo)}
+                    fontRequired={mushaf.rendering === 'page-fonts'}
+                    colour={settings.pageStyle === 'colour' && !mushaf.colourFont}
+                    fontScale={settings.fontScale}
+                    palette={palette}
+                    playing={audio.now}
+                    translation={translation}
+                    translationInstalled={translationReady}
+                    notInstalledText={t.tarjumaNotInstalled}
+                    surahName={surahName}
+                    ayahLabel={t.ayah}
+                    headerRight={header.right}
+                    headerLeft={header.left}
+                    onAyahPress={(a) => setSelected(a)}
+                  />
+                );
+              }
               return (
                 <MushafPage
                   page={page}
@@ -251,6 +299,8 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
                   headerRight={header.right}
                   headerLeft={header.left}
                   onWordLongPress={(w: Word) => setSelected({ surah: w.surah, ayah: w.ayah })}
+                  lineMarks={settings.lineMarks}
+                  lineNumbers={settings.lineNumbers}
                   onLinePress={(line) =>
                     setRevealedOn((r) => ({
                       page: currentPage,
@@ -287,7 +337,8 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
         translationInstalled={translationReady}
         tafsir={tafsir}
         tafsirInstalled={tafsirReady}
-        tafsirChoices={(manifest?.tafsirs ?? []).filter((x) => x.lang === settings.language)}
+        tafsirChoices={(manifest?.tafsirs ?? []).filter((x) => x.lang === settings.textLang)}
+        arabic={selectedArabic}
         mutashabihat={mutashabihat}
         mutashabihatInstalled={mutashabihatReady}
         surahName={surahName}
@@ -331,9 +382,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  topBtn: { flex: 1, alignItems: 'center', paddingVertical: 6 },
-  topIcon: { fontSize: 20, lineHeight: 24 },
+  topBtn: { flex: 1, alignItems: 'center', paddingVertical: 8 },
+  topIcon: { fontSize: 22, lineHeight: 26 },
   topText: { fontSize: 12, fontWeight: '600' },
+  tip: { flexDirection: 'row', alignItems: 'center', gap: 10, margin: 8, padding: 10, borderRadius: 12, borderWidth: 1 },
+  tipText: { flex: 1, fontSize: 13, lineHeight: 20 },
+  tipBtn: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
   syncBar: { textAlign: 'center', fontSize: 12, paddingVertical: 4 },
   revealHint: { textAlign: 'center', fontSize: 12, paddingVertical: 4 },
   // Keep page order fixed whatever the app language is.
