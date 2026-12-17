@@ -12,13 +12,17 @@ import { usePalette } from '../theme/usePalette';
 
 type Tab = 'surah' | 'para' | 'bookmark';
 
+const NO_BOOKMARKS: { page: number; createdAt: number }[] = [];
+
 export default function Contents() {
   const t = useT();
   const p = usePalette();
   const { mushaf } = useActiveContent();
   const language = useSettings((s) => s.language);
   const lastPage = useSettings((s) => (mushaf ? s.lastPage[mushaf.id] : undefined));
-  const bookmarks = useSettings((s) => (mushaf ? s.bookmarks[mushaf.id] ?? [] : []));
+  // Select the stored list itself; a new [] made inside the selector would re-render forever.
+  const allBookmarks = useSettings((s) => s.bookmarks);
+  const bookmarks = useMemo(() => (mushaf ? allBookmarks[mushaf.id] ?? NO_BOOKMARKS : NO_BOOKMARKS), [allBookmarks, mushaf]);
   const [tab, setTab] = useState<Tab>('surah');
   const [surahs, setSurahs] = useState<Surah[]>([]);
   const [juz, setJuz] = useState<{ juz: number; startPage: number }[]>([]);
