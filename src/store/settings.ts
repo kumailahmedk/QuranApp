@@ -36,6 +36,8 @@ type SettingsState = {
   lastPage: Record<string, number>;
   bookmarks: Record<string, Bookmark[]>;
   repeatAyah: number;
+  /** Recitation speed, 0.75 to 1.5. */
+  playbackRate: number;
   set: (patch: Partial<Omit<SettingsState, 'set' | 'toggleBookmark' | 'setLastPage'>>) => void;
   setLastPage: (mushafId: string, page: number) => void;
   toggleBookmark: (mushafId: string, page: number) => void;
@@ -61,6 +63,7 @@ export const useSettings = create<SettingsState>()(
       lastPage: {},
       bookmarks: {},
       repeatAyah: 1,
+      playbackRate: 1,
       set: (patch) => set(patch),
       setLastPage: (mushafId, page) =>
         set((s) => ({ lastPage: { ...s.lastPage, [mushafId]: page } })),
@@ -76,7 +79,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: 'settings-v1',
-      version: 5,
+      version: 6,
       // v1 stored a line count (13/15/16); v2 stores the chosen layout's id.
       migrate: (persisted, version) => {
         const s = (persisted ?? {}) as Record<string, unknown>;
@@ -86,6 +89,7 @@ export const useSettings = create<SettingsState>()(
           s.onboarded = false;
         }
         if (version < 3) s.tafsirByLang = {};
+        if (version < 6) s.playbackRate = 1;
         if (version < 5) {
           s.lineMarks = true;
           s.lineNumbers = false;

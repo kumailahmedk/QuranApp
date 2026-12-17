@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ManifestGate } from '../components/ManifestGate';
+import { MushafPicker } from '../components/MushafPicker';
 import { Button, Hint, Loading, Screen, Title } from '../components/ui';
 import { ContentError } from '../content/manifest';
 import { installPacks } from '../content/packs';
@@ -19,7 +20,7 @@ export default function Download() {
   const t = useT();
   const p = usePalette();
   const { state, reload } = useManifest();
-  const { missing, mushaf } = useActiveContent();
+  const { missing, mushaf, manifest } = useActiveContent();
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,7 +47,13 @@ export default function Download() {
         <View style={local.content}>
           <Title>{t.downloadTitle}</Title>
           <Hint>{t.downloadHint}</Hint>
-          {!mushaf ? <Hint>{t.noMushafForLines}</Hint> : null}
+          {!mushaf ? (
+            // The chosen mushaf is no longer offered (or none was chosen): pick one here.
+            <ScrollView style={local.picker}>
+              <Hint>{t.noMushafForLines}</Hint>
+              <MushafPicker manifest={manifest} />
+            </ScrollView>
+          ) : null}
           {progress ? (
             <View style={local.progressBox}>
               <Loading label={`${t.downloading} ${progress.done}/${progress.total}`} />
@@ -78,6 +85,7 @@ export default function Download() {
 const local = StyleSheet.create({
   content: { flex: 1, padding: 20, justifyContent: 'center' },
   progressBox: { height: 160 },
+  picker: { maxHeight: 360, marginBottom: 12 },
   track: { height: 6, borderRadius: 3, overflow: 'hidden' },
   fill: { height: 6 },
 });

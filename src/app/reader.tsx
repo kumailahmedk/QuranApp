@@ -67,7 +67,11 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
 
   const fontFor = useMushafFonts(mushaf, [currentPage - 1, currentPage, currentPage + 1, basmallahPage].filter((n) => n >= 1 && n <= total));
 
-  const audio = useRecitation(recitationReady && recitation ? recitation.db.file : null, settings.repeatAyah);
+  const audio = useRecitation(
+    recitationReady && recitation ? recitation.db.file : null,
+    settings.repeatAyah,
+    settings.playbackRate,
+  );
 
   useEffect(() => {
     getSurahs(mushaf.db.file).then(setSurahs).catch(() => undefined);
@@ -314,18 +318,21 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
         ) : null}
       </View>
 
-      {recitation ? (
+      {(manifest?.recitations.length ?? 0) > 0 ? (
         <PlayerBar
-          qariName={recitation.name[settings.language]}
+          qariName={recitation ? recitation.name[settings.language] : t.chooseQariTitle}
+          nowLabel={audio.now ? `${surahName(audio.now.surah)} · ${t.ayah} ${audio.now.ayah}` : null}
           active={audio.active}
           playing={audio.playing}
           loading={audio.loading}
+          recitations={manifest?.recitations ?? []}
           onPlay={() => {
             const a = firstAyahOn(currentPage);
             if (a) audio.start(a.surah, a.ayah).catch(() => undefined);
           }}
           onToggle={audio.toggle}
           onStop={audio.stop}
+          onQariChange={() => undefined}
         />
       ) : null}
 

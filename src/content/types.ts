@@ -28,6 +28,8 @@ export type MushafEntry = Provenance & {
   script: 'indopak' | 'madani';
   lines: number;
   name: { en: string; ur: string };
+  /** The script and font (khat). Layouts offered in several khats share their name. */
+  khat?: { en: string; ur: string };
   pages: number;
   rendering: MushafRendering;
   /** Tajweed colours come from tagged text (colour/B&W switch applies). */

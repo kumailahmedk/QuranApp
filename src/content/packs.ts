@@ -11,11 +11,23 @@ export function packFile(name: string): File {
   return new File(packDir, name);
 }
 
+/** Installs under way, by file name, so two screens never write the same file at once. */
+const inFlight = new Map<string, Promise<void>>();
+
 /**
  * Downloads one pack and checks its SHA-256 against the signed manifest.
  * A file that does not match is deleted and never opened.
+ * A second call for a pack that is already downloading waits for the first one.
  */
-export async function installPack(pack: PackFile): Promise<void> {
+export function installPack(pack: PackFile): Promise<void> {
+  const running = inFlight.get(pack.file);
+  if (running) return running;
+  const job = installPackOnce(pack).finally(() => inFlight.delete(pack.file));
+  inFlight.set(pack.file, job);
+  return job;
+}
+
+async function installPackOnce(pack: PackFile): Promise<void> {
   packDir.create({ idempotent: true, intermediates: true });
   const target = packFile(pack.file);
 

@@ -181,7 +181,9 @@ function JumpSheet({
             <FlatList
               data={filtered}
               keyExtractor={(s) => String(s.number)}
-              initialScrollIndex={!query && currentSurah ? Math.max(0, currentSurah - 3) : undefined}
+              initialScrollIndex={
+                !query && currentSurah && filtered.length >= currentSurah ? Math.max(0, currentSurah - 3) : undefined
+              }
               getItemLayout={(_, index) => ({ length: ROW, offset: ROW * index, index })}
               keyboardShouldPersistTaps="handled"
               renderItem={({ item: s }) => {

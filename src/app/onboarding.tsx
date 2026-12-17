@@ -24,7 +24,7 @@ export default function Onboarding() {
   const recitations = manifest?.recitations ?? [];
   const canNext =
     (step === 1 && !!findMushaf(manifest, s.mushafId)) ||
-    (step === 3 && !!s.reciterId) ||
+    (step === 3 && (!!s.reciterId || recitations.length === 0)) ||
     step === 0 ||
     step === 2;
 

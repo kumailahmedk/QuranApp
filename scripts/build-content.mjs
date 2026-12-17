@@ -93,7 +93,14 @@ const AYAH_MARKER = /^[\s٠-٩۰-۹۝﴾﴿۞]+$/;
 const stripTajweed = (s) => s.replace(/<\/?rule[^>]*>/g, '');
 
 // ---------------------------------------------------------------- word scripts
+/** Scripts are shared by several layouts, so each is read once per build. Callers get their own copies. */
+const wordsCache = new Map();
 function readWords(dbFile) {
+  if (!wordsCache.has(dbFile)) wordsCache.set(dbFile, readWordsUncached(dbFile));
+  return wordsCache.get(dbFile).map((w) => ({ ...w }));
+}
+
+function readWordsUncached(dbFile) {
   const db = openDb(src(dbFile), { readonly: true });
   const cols = columns(db, 'words');
   const idCol = pick(cols, ['word_index', 'id', 'word_id'], 'word id');
@@ -330,6 +337,8 @@ function buildMushaf(entry) {
     script: entry.script,
     lines: declaredLines,
     name: entry.name,
+    // Name of the script and font (the khat), so the picker can group one layout's khats together.
+    ...(entry.khat ? { khat: entry.khat } : {}),
     pages: pages.size,
     rendering,
     hasTajweed: !!tajweed,

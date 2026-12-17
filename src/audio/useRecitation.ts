@@ -28,13 +28,16 @@ function lastStartingBefore<T>(items: T[], t: number, start: (x: T) => number): 
  * Plays a qari's surah audio and reports which ayah and word is being recited,
  * using the word timings from the verified recitation pack.
  */
-export function useRecitation(recitationFile: string | null, repeatAyah: number) {
+export function useRecitation(recitationFile: string | null, repeatAyah: number, playbackRate = 1) {
   const player = useAudioPlayer(null, { updateInterval: 100 });
   const status = useAudioPlayerStatus(player);
   const [surahAudio, setSurahAudio] = useState<SurahAudio | null>(null);
   const [active, setActive] = useState(false);
   const repeatsLeft = useRef(0);
   const repeatingAyah = useRef<number | null>(null);
+  // A seek sent before a new file has loaded can be dropped. The target waits here and is checked
+  // against the playback position once the file is loaded; see the status listener below.
+  const pendingSeek = useRef<{ ms: number; at: number } | null>(null);
 
   useEffect(() => {
     setAudioModeAsync({
@@ -49,19 +52,45 @@ export function useRecitation(recitationFile: string | null, repeatAyah: number)
       if (!recitationFile) return;
       const data = await getSurahAudio(recitationFile, surah);
       if (!data) return;
-      setSurahAudio({ surah, ...data });
-      player.replace({ uri: data.url });
       const from = data.ayahs.find((a) => a.ayah === ayah)?.fromMs ?? 0;
-      await player.seekTo(from / 1000);
       repeatsLeft.current = Math.max(0, repeatAyah - 1);
       repeatingAyah.current = ayah;
+      if (surahAudio?.surah !== surah) {
+        setSurahAudio({ surah, ...data });
+        player.replace({ uri: data.url });
+      }
+      pendingSeek.current = { ms: from, at: Date.now() };
+      await player.seekTo(from / 1000).catch(() => undefined);
       player.play();
       setActive(true);
     },
-    [player, recitationFile, repeatAyah],
+    [player, recitationFile, repeatAyah, surahAudio?.surah],
   );
 
+  // Make sure the chosen ayah is reached once the file has really loaded (a seek before that can be lost).
+  useEffect(() => {
+    const sub = player.addListener('playbackStatusUpdate', (st) => {
+      const want = pendingSeek.current;
+      if (!want || !st.isLoaded) return;
+      // Updates from the previous file can still arrive just after replace(); skip those.
+      if (Date.now() - want.at < 400) return;
+      if (Date.now() - want.at > 8000) {
+        pendingSeek.current = null;
+        return;
+      }
+      const off = Math.abs(st.currentTime * 1000 - want.ms);
+      if (off <= 1500) {
+        pendingSeek.current = null;
+        return;
+      }
+      player.seekTo(want.ms / 1000).catch(() => undefined);
+      if (!st.playing) player.play();
+    });
+    return () => sub.remove();
+  }, [player]);
+
   const stop = useCallback(() => {
+    pendingSeek.current = null;
     player.pause();
     setActive(false);
     setSurahAudio(null);
@@ -71,6 +100,16 @@ export function useRecitation(recitationFile: string | null, repeatAyah: number)
     if (status.playing) player.pause();
     else player.play();
   }, [player, status.playing]);
+
+  // Keep the chosen speed, including after a new surah file loads.
+  useEffect(() => {
+    if (!status.isLoaded) return;
+    try {
+      player.setPlaybackRate(playbackRate, 'high');
+    } catch {
+      // Older players without rate control keep normal speed.
+    }
+  }, [player, playbackRate, status.isLoaded]);
 
   const ms = status.currentTime * 1000;
 
