@@ -39,7 +39,8 @@
     "content:build": "node scripts/build-content.mjs",
     "content:test": "node scripts/test-content.mjs",
     "lint": "expo lint",
-    "content:deploy": "bash scripts/deploy-content.sh"
+    "content:deploy": "bash scripts/deploy-content.sh",
+    "ios:ipa": "bash scripts/build-ipa.sh"
   },
   "private": true,
   "engines": {
