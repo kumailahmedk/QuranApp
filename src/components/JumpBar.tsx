@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { Surah } from '../content/types';
+import { SurahInfoSheet } from './SurahInfoSheet';
 import { useT } from '../i18n/strings';
 import { useSettings } from '../store/settings';
 import { usePalette } from '../theme/usePalette';
@@ -34,6 +35,7 @@ export function JumpBar({
   const p = usePalette();
   const language = useSettings((s) => s.language);
   const [open, setOpen] = useState<Tab | null>(null);
+  const [infoSurah, setInfoSurah] = useState<Surah | null>(null);
 
   const surah = surahs.find((s) => s.number === currentSurah);
   const surahLabel = surah ? (language === 'ur' ? surah.nameAr : surah.nameEn) : '—';
@@ -103,8 +105,21 @@ export function JumpBar({
             setOpen(null);
             onGoToPage(page);
           }}
+          onInfo={(s) => {
+            // Close the picker first: two sheets at once do not stack well on iOS.
+            setOpen(null);
+            setInfoSurah(s);
+          }}
         />
       ) : null}
+      <SurahInfoSheet
+        surah={infoSurah}
+        onClose={() => setInfoSurah(null)}
+        onOpen={(page) => {
+          setInfoSurah(null);
+          onGoToPage(page);
+        }}
+      />
     </View>
   );
 }
@@ -118,6 +133,7 @@ function JumpSheet({
   totalPages,
   onClose,
   onPick,
+  onInfo,
 }: {
   initialTab: Tab;
   surahs: Surah[];
@@ -127,6 +143,7 @@ function JumpSheet({
   totalPages: number;
   onClose: () => void;
   onPick: (page: number) => void;
+  onInfo: (surah: Surah) => void;
 }) {
   const t = useT();
   const p = usePalette();
@@ -203,6 +220,9 @@ function JumpSheet({
                       </Text>
                     </View>
                     <Text style={[styles.arabic, { color: p.text }]}>{s.nameAr}</Text>
+                    <Pressable accessibilityLabel={t.surahInfo} onPress={() => onInfo(s)} hitSlop={10}>
+                      <Text style={{ color: p.accent, fontSize: 20 }}>ⓘ</Text>
+                    </Pressable>
                   </Pressable>
                 );
               }}

@@ -18,6 +18,12 @@ export function useActiveContent() {
   const translation = findTranslation(manifest, textLang, translationByLang[textLang]);
   const tafsir = findTafsir(manifest, textLang, tafsirByLang[textLang]);
   const mutashabihat = manifest?.mutashabihat ?? undefined;
+  const textScriptId = useSettings((s) => s.textScriptId);
+  const showTranslit = useSettings((s) => s.showTranslit);
+  const surahInfo = manifest?.surahInfo?.find((x) => x.lang === textLang) ?? manifest?.surahInfo?.[0];
+  const transliteration = showTranslit ? manifest?.transliteration ?? undefined : undefined;
+  const wordData = manifest?.wordData ?? undefined;
+  const textScript = textScriptId ? manifest?.scripts?.find((x) => x.id === textScriptId) : undefined;
 
   // Page fonts (KFGQPC V1/V2/V4) are fetched page by page as the reader opens them,
   // so only the layout and a whole-mushaf font must be installed up front.
@@ -27,6 +33,11 @@ export function useActiveContent() {
   const translationReady = !!translation && isInstalled(installed, translation.db);
   const tafsirReady = !!tafsir && isInstalled(installed, tafsir.db);
   const mutashabihatReady = !!mutashabihat && isInstalled(installed, mutashabihat.db);
+  const surahInfoReady = !!surahInfo && isInstalled(installed, surahInfo.db);
+  const transliterationReady = !!transliteration && isInstalled(installed, transliteration.db);
+  const wordDataReady = !!wordData && isInstalled(installed, wordData.db);
+  const textScriptReady =
+    !!textScript && isInstalled(installed, textScript.db) && (!textScript.font || isInstalled(installed, textScript.font));
 
   const missing: PackFile[] = [];
   if (mushaf) {
@@ -37,6 +48,13 @@ export function useActiveContent() {
   if (translation && !translationReady) missing.push(translation.db);
   if (tafsir && !tafsirReady) missing.push(tafsir.db);
   if (mutashabihat && !mutashabihatReady) missing.push(mutashabihat.db);
+  if (surahInfo && !surahInfoReady) missing.push(surahInfo.db);
+  if (transliteration && !transliterationReady) missing.push(transliteration.db);
+  if (wordData && !wordDataReady) missing.push(wordData.db);
+  if (textScript) {
+    if (!isInstalled(installed, textScript.db)) missing.push(textScript.db);
+    if (textScript.font && !isInstalled(installed, textScript.font)) missing.push(textScript.font);
+  }
 
   return {
     manifest,
@@ -50,6 +68,14 @@ export function useActiveContent() {
     translationReady,
     tafsirReady,
     mutashabihatReady,
+    surahInfo,
+    surahInfoReady,
+    transliteration,
+    transliterationReady,
+    wordData,
+    wordDataReady,
+    textScript,
+    textScriptReady,
     missing,
   };
 }

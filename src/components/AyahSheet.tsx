@@ -2,23 +2,34 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import {
+  getAyahWordInfo,
   getAyahWords,
+  getRootCount,
   getSimilarPhrases,
   getTafsir,
   getTranslation,
+  getTransliteration,
+  type WordInfo,
   type AyahTafsir,
   type AyahTranslation,
   type PhrasePlace,
   type SimilarPhrase,
 } from '../content/db';
 import { installPack } from '../content/packs';
-import type { MushafEntry, MutashabihatEntry, TafsirEntry, TranslationEntry } from '../content/types';
+import type {
+  MushafEntry,
+  MutashabihatEntry,
+  TafsirEntry,
+  TranslationEntry,
+  TransliterationEntry,
+  WordDataEntry,
+} from '../content/types';
 import { useT } from '../i18n/strings';
 import { useSettings } from '../store/settings';
 import { usePalette } from '../theme/usePalette';
 
-type Tab = 'tarjuma' | 'tafseer' | 'mutashabihat';
-type Ayah = { surah: number; ayah: number };
+type Tab = 'tarjuma' | 'words' | 'tafseer' | 'mutashabihat';
+type Ayah = { surah: number; ayah: number; position?: number };
 
 /** Loads a value for a key and forgets it when the key changes. */
 function useLoad<T>(key: string | null, load: (() => Promise<T>) | null): { value: T | null; loading: boolean } {
@@ -57,6 +68,12 @@ export function AyahSheet({
   onGoToAyah,
   bookmarked,
   arabic,
+  transliteration,
+  transliterationInstalled,
+  wordData,
+  wordDataInstalled,
+  scriptFile,
+  scriptFont,
 }: {
   ayah: Ayah | null;
   mushaf: MushafEntry;
@@ -76,7 +93,14 @@ export function AyahSheet({
   onGoToAyah: (a: Ayah) => void;
   bookmarked: boolean;
   /** The ayah in Arabic, from the page the reader is on, drawn in that page's font. */
-  arabic: { words: { id: number; text: string }[]; fontFamily: string | null } | null;
+  arabic: { words: { id: number; position: number; text: string }[]; fontFamily: string | null } | null;
+  transliteration: TransliterationEntry | undefined;
+  transliterationInstalled: boolean;
+  wordData: WordDataEntry | undefined;
+  wordDataInstalled: boolean;
+  /** Chosen Quran script pack for the Arabic text; undefined = the mushaf's own words. */
+  scriptFile: string | undefined;
+  scriptFont: string | undefined;
 }) {
   const t = useT();
   const p = usePalette();
@@ -84,11 +108,31 @@ export function AyahSheet({
   const [tab, setTab] = useState<Tab>('tarjuma');
   const [installing, setInstalling] = useState<string | null>(null);
   const [installError, setInstallError] = useState(false);
+  // Word picked in the Words tab; starts at the word that was pressed.
+  const [picked, setPicked] = useState<{ key: string; position: number } | null>(null);
 
   const ref = ayah ? `${ayah.surah}:${ayah.ayah}` : null;
   const tr = useLoad<AyahTranslation | null>(
     ref && translation && translationInstalled ? `${translation.id}/${ref}` : null,
     ayah && translation ? () => getTranslation(translation.db.file, ayah.surah, ayah.ayah) : null,
+  );
+  const tl = useLoad<string | null>(
+    ref && tab === 'tarjuma' && transliteration && transliterationInstalled ? `${transliteration.id}/${ref}` : null,
+    ayah && transliteration ? () => getTransliteration(transliteration.db.file, ayah.surah, ayah.ayah) : null,
+  );
+  const wd = useLoad<WordInfo[]>(
+    ref && (tab === 'words' || tab === 'tarjuma') && wordData && wordDataInstalled ? `${wordData.id}/${ref}` : null,
+    ayah && wordData ? () => getAyahWordInfo(wordData.db.file, ayah.surah, ayah.ayah) : null,
+  );
+  const sw = useLoad<{ position: number; text: string }[]>(
+    ref && scriptFile ? `${scriptFile}/${ref}` : null,
+    ayah && scriptFile ? () => getAyahWords(scriptFile, ayah.surah, ayah.ayah) : null,
+  );
+  const pickedPos = picked && picked.key === ref ? picked.position : ayah?.position ?? 1;
+  const pickedInfo = wd.value?.find((w) => w.position === pickedPos) ?? null;
+  const rc = useLoad<number>(
+    tab === 'words' && wordData && wordDataInstalled && pickedInfo?.root ? `${wordData.id}/root/${pickedInfo.root}` : null,
+    wordData && pickedInfo?.root ? () => getRootCount(wordData.db.file, pickedInfo.root!) : null,
   );
   const tf = useLoad<AyahTafsir | null>(
     ref && tab === 'tafseer' && tafsir && tafsirInstalled ? `${tafsir.id}/${ref}` : null,
@@ -115,6 +159,11 @@ export function AyahSheet({
   );
 
   if (!ayah) return null;
+
+  // Arabic for the header and the Words tab: the chosen script, else the mushaf's own words.
+  const arabicWords: { position: number; text: string }[] = scriptFile ? sw.value ?? [] : arabic?.words ?? [];
+  const arabicFont = scriptFile ? scriptFont : arabic?.fontFamily ?? undefined;
+  const textLang = settings.textLang;
 
   const rtl = (lang: string | undefined) => lang === 'ur';
   const prose = (lang: string | undefined) => [
@@ -201,6 +250,7 @@ export function AyahSheet({
       if (tr.loading) return spinner;
       return (
         <>
+          {tl.value ? <Text style={[styles.translit, { color: p.accent }]}>{tl.value}</Text> : null}
           <Text style={prose(translation.lang)}>{tr.value?.text ?? ''}</Text>
           {tr.value?.footnotes ? (
             <View style={[styles.notes, { borderColor: p.cardBorder }]}>
@@ -211,6 +261,71 @@ export function AyahSheet({
           <Text style={[styles.source, { color: p.quietText }]}>
             {translation.name[settings.language]} · {t.source}: {translation.source}
             {translation.reviewedBy ? ` · ${t.reviewedBy}: ${translation.reviewedBy}` : ''}
+          </Text>
+        </>
+      );
+    }
+    if (tab === 'words') {
+      if (!wordData || !wordDataInstalled) return quiet(t.wordDataMissing);
+      if (wd.loading) return spinner;
+      const words = wd.value ?? [];
+      const meaning = (w: WordInfo) => (textLang === 'ur' ? w.meaningUr ?? w.meaningEn : w.meaningEn ?? w.meaningUr);
+      const arabicOf = (pos: number) => arabicWords.find((a) => a.position === pos)?.text ?? '';
+      return (
+        <>
+          {pickedInfo ? (
+            <View style={[styles.wordCard, { borderColor: p.gold, backgroundColor: p.background }]}>
+              <Text allowFontScaling={false} style={[styles.wordBig, { color: p.text, fontFamily: arabicFont }]}>
+                {arabicOf(pickedInfo.position)}
+              </Text>
+              {pickedInfo.translit ? <Text style={[styles.translit, { color: p.accent, textAlign: 'center' }]}>{pickedInfo.translit}</Text> : null}
+              <Text style={[styles.wordMeaning, prose(textLang), { textAlign: 'center' }]}>{meaning(pickedInfo) ?? ''}</Text>
+              <View style={styles.morphRow}>
+                {(
+                  [
+                    [t.root, pickedInfo.root],
+                    [t.lemma, pickedInfo.lemma],
+                    [t.stem, pickedInfo.stem],
+                  ] as const
+                )
+                  .filter(([, v]) => !!v)
+                  .map(([label, v]) => (
+                    <View key={label} style={[styles.morph, { borderColor: p.cardBorder, backgroundColor: p.card }]}>
+                      <Text style={{ color: p.quietText, fontSize: 11 }}>{label}</Text>
+                      <Text style={{ color: p.text, fontSize: 20 }}>{v}</Text>
+                    </View>
+                  ))}
+              </View>
+              {pickedInfo.root && rc.value ? <Text style={[styles.rootCount, { color: p.quietText }]}>{t.rootCount(rc.value)}</Text> : null}
+            </View>
+          ) : null}
+          <Text style={[styles.hint, { color: p.quietText }]}>{t.tapWordHint}</Text>
+          <View style={styles.wordGrid}>
+            {words.map((w) => {
+              const on = w.position === pickedPos;
+              return (
+                <Pressable
+                  key={w.position}
+                  onPress={() => setPicked({ key: ref!, position: w.position })}
+                  style={[styles.wordCell, { borderColor: on ? p.accent : p.cardBorder, backgroundColor: on ? p.ayahHighlight : p.background }]}
+                >
+                  <Text allowFontScaling={false} style={[styles.wordArabic, { color: p.text, fontFamily: arabicFont }]}>
+                    {arabicOf(w.position)}
+                  </Text>
+                  <Text numberOfLines={2} style={[styles.wordSmall, { color: p.text }]}>
+                    {meaning(w) ?? ''}
+                  </Text>
+                  {w.translit ? (
+                    <Text numberOfLines={1} style={[styles.wordTiny, { color: p.accent }]}>
+                      {w.translit}
+                    </Text>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={[styles.source, { color: p.quietText }]}>
+            {t.source}: {wordData.source}
           </Text>
         </>
       );
@@ -290,23 +405,22 @@ export function AyahSheet({
           </Pressable>
         </View>
         <View style={[styles.tabs, { backgroundColor: p.background }]}>
-          {(['tarjuma', 'tafseer', 'mutashabihat'] as Tab[]).map((k) => (
+          {(['tarjuma', 'words', 'tafseer', 'mutashabihat'] as Tab[]).map((k) => (
             <Pressable
               key={k}
               onPress={() => setTab(k)}
               style={[styles.tab, { backgroundColor: tab === k ? p.accent : 'transparent' }]}
             >
-              <Text style={{ color: tab === k ? p.accentText : p.quietText, fontWeight: '700' }}>{t[k]}</Text>
+              <Text numberOfLines={1} style={{ color: tab === k ? p.accentText : p.quietText, fontWeight: '700', fontSize: 13 }}>
+                {k === 'words' ? t.wordTab : t[k]}
+              </Text>
             </Pressable>
           ))}
         </View>
         <ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: 8 }}>
-          {arabic && arabic.words.length > 0 ? (
-            <Text
-              allowFontScaling={false}
-              style={[styles.ayahArabic, { color: p.text, fontFamily: arabic.fontFamily ?? undefined, borderColor: p.cardBorder }]}
-            >
-              {arabic.words.map((w) => w.text).join(' ')}
+          {arabicWords.length > 0 ? (
+            <Text allowFontScaling={false} style={[styles.ayahArabic, { color: p.text, fontFamily: arabicFont, borderColor: p.cardBorder }]}>
+              {arabicWords.map((w) => w.text).join(' ')}
             </Text>
           ) : null}
           {langChips}
@@ -355,6 +469,19 @@ const styles = StyleSheet.create({
   ayahArabic: { fontSize: 26, lineHeight: 50, textAlign: 'right', writingDirection: 'rtl', paddingBottom: 8, marginBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   langRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
   langChip: { borderWidth: 1.5, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 5 },
+  translit: { fontSize: 15, fontStyle: 'italic', lineHeight: 24, marginBottom: 8 },
+  hint: { fontSize: 13, marginVertical: 8 },
+  wordCard: { borderWidth: 1.5, borderRadius: 14, padding: 14, alignItems: 'center', marginBottom: 4 },
+  wordBig: { fontSize: 40, lineHeight: 70, textAlign: 'center' },
+  wordMeaning: { fontSize: 18, lineHeight: 30, marginTop: 2 },
+  morphRow: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap', justifyContent: 'center' },
+  morph: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6, alignItems: 'center', minWidth: 72 },
+  rootCount: { fontSize: 12, marginTop: 8 },
+  wordGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 },
+  wordCell: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 6, alignItems: 'center', minWidth: 74, maxWidth: 120 },
+  wordArabic: { fontSize: 22, lineHeight: 40, textAlign: 'center' },
+  wordSmall: { fontSize: 12, textAlign: 'center' },
+  wordTiny: { fontSize: 11, fontStyle: 'italic', textAlign: 'center' },
   arabic: { fontSize: 22, lineHeight: 42, textAlign: 'right', writingDirection: 'rtl' },
   actions: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
   action: { alignItems: 'center', paddingHorizontal: 12, gap: 2 },

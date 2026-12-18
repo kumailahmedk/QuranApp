@@ -226,3 +226,66 @@ export async function getAyahWords(mushafFile: string, surah: number, ayah: numb
     ayah,
   );
 }
+
+// ---------- surah info pack ----------
+
+export type SurahInfo = { surah: number; short: string | null; text: string };
+
+export async function getSurahInfo(file: string, surah: number): Promise<SurahInfo | null> {
+  const db = await openPack(file);
+  const row = await db.getFirstAsync<{ surah: number; short_text: string | null; text: string }>(
+    'SELECT surah, short_text, text FROM surahs WHERE surah = ?',
+    surah,
+  );
+  return row ? { surah: row.surah, short: row.short_text, text: row.text } : null;
+}
+
+// ---------- transliteration pack ----------
+
+export async function getTransliteration(file: string, surah: number, ayah: number): Promise<string | null> {
+  const db = await openPack(file);
+  const row = await db.getFirstAsync<{ text: string }>('SELECT text FROM ayahs WHERE surah = ? AND ayah = ?', surah, ayah);
+  return row?.text ?? null;
+}
+
+// ---------- word data pack ----------
+
+export type WordInfo = {
+  position: number;
+  meaningUr: string | null;
+  meaningEn: string | null;
+  translit: string | null;
+  root: string | null;
+  lemma: string | null;
+  stem: string | null;
+};
+
+/** Meaning, transliteration and morphology for every word of an ayah, in order. */
+export async function getAyahWordInfo(file: string, surah: number, ayah: number): Promise<WordInfo[]> {
+  const db = await openPack(file);
+  const rows = await db.getAllAsync<{
+    position: number;
+    meaning_ur: string | null;
+    meaning_en: string | null;
+    translit: string | null;
+    root: string | null;
+    lemma: string | null;
+    stem: string | null;
+  }>('SELECT position, meaning_ur, meaning_en, translit, root, lemma, stem FROM words WHERE surah = ? AND ayah = ? ORDER BY position', surah, ayah);
+  return rows.map((r) => ({
+    position: r.position,
+    meaningUr: r.meaning_ur,
+    meaningEn: r.meaning_en,
+    translit: r.translit,
+    root: r.root,
+    lemma: r.lemma,
+    stem: r.stem,
+  }));
+}
+
+/** How many times a root occurs in the Quran (from the same pack). */
+export async function getRootCount(file: string, root: string): Promise<number> {
+  const db = await openPack(file);
+  const row = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) AS c FROM words WHERE root = ?', root);
+  return row?.c ?? 0;
+}

@@ -163,6 +163,33 @@ export default function Settings() {
             ))
         )}
 
+        <View style={[styles.switchRow, { borderColor: p.cardBorder }]}>
+          <Text style={{ color: p.text, fontSize: 16, flex: 1 }}>{t.showTranslit}</Text>
+          <Switch
+            value={s.showTranslit}
+            onValueChange={(showTranslit) => s.set({ showTranslit })}
+            trackColor={{ true: p.accent, false: p.cardBorder }}
+          />
+        </View>
+
+        <Section title={t.textScript} />
+        <View style={styles.chipsWrap}>
+          {[{ id: null as string | null, label: t.mushafOwnScript }, ...(manifest?.scripts ?? []).map((x) => ({ id: x.id as string | null, label: x.name[s.language] }))].map(
+            (o) => {
+              const on = s.textScriptId === o.id;
+              return (
+                <Pressable
+                  key={o.id ?? 'mushaf'}
+                  onPress={() => s.set({ textScriptId: o.id })}
+                  style={[styles.chip, { borderColor: p.accent, backgroundColor: on ? p.accent : 'transparent' }]}
+                >
+                  <Text style={{ color: on ? p.accentText : p.accent, fontWeight: '700' }}>{o.label}</Text>
+                </Pressable>
+              );
+            },
+          )}
+        </View>
+
         <Section title={t.tafsirSection} />
         <OptionCard
           title={t.tafsirNone}
@@ -235,6 +262,7 @@ const styles = StyleSheet.create({
   section: { fontSize: 15, fontWeight: '700' },
   rowOptions: { gap: 0 },
   chips: { flexDirection: 'row', gap: 8, marginBottom: 4 },
+  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
   chip: { borderWidth: 1.5, borderRadius: 18, paddingHorizontal: 18, paddingVertical: 8 },
   switchRow: {
     flexDirection: 'row',

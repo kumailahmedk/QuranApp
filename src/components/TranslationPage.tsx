@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { NowPlaying } from '../audio/useRecitation';
-import { getTranslation, type AyahTranslation } from '../content/db';
+import { getAyahWords, getTranslation, getTransliteration, type AyahTranslation } from '../content/db';
 import { parseTajweed } from '../content/tajweed';
 import type { Page, TranslationEntry, Word } from '../content/types';
 import { tajweedColors, type Palette } from '../theme/colors';
@@ -26,6 +26,11 @@ type Props = {
   headerLeft: string;
   headerRight: string;
   onAyahPress: (a: { surah: number; ayah: number }) => void;
+  /** Transliteration pack file, when shown. */
+  translitFile: string | null;
+  /** Chosen Quran script pack and its font; null = the mushaf's own words. */
+  scriptFile: string | null;
+  scriptFont: string | undefined;
 };
 
 type AyahBlock = { surah: number; ayah: number; words: Word[] };
@@ -47,6 +52,37 @@ function TranslationPageInner(p: Props) {
   const key = file ? `${file}/${p.page.page}` : null;
   const [loaded, setLoaded] = useState<{ key: string; map: Map<string, AyahTranslation | null> } | null>(null);
   const texts = loaded && loaded.key === key ? loaded.map : null;
+
+  // Transliteration and the chosen script, per ayah on this page.
+  const extraKey = `${p.translitFile ?? ''}|${p.scriptFile ?? ''}|${p.page.page}`;
+  const [extra, setExtra] = useState<{
+    key: string;
+    translit: Map<string, string | null>;
+    script: Map<string, string>;
+  } | null>(null);
+  const extras = extra && extra.key === extraKey ? extra : null;
+  useEffect(() => {
+    if (!p.translitFile && !p.scriptFile) return;
+    let cancelled = false;
+    (async () => {
+      const translit = new Map<string, string | null>();
+      const script = new Map<string, string>();
+      for (const b of blocks) {
+        const k = `${b.surah}:${b.ayah}`;
+        if (p.translitFile) translit.set(k, await getTransliteration(p.translitFile, b.surah, b.ayah).catch(() => null));
+        if (p.scriptFile) {
+          // Only the words that sit on this page, by position.
+          const positions = new Set(b.words.map((w) => w.position));
+          const words = await getAyahWords(p.scriptFile, b.surah, b.ayah).catch(() => []);
+          script.set(k, words.filter((w) => positions.has(w.position)).map((w) => w.text).join(' '));
+        }
+      }
+      if (!cancelled) setExtra({ key: extraKey, translit, script });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [extraKey, blocks, p.translitFile, p.scriptFile]);
 
   useEffect(() => {
     if (!file || !key) return;
@@ -89,6 +125,14 @@ function TranslationPageInner(p: Props) {
                 <Text style={[styles.ref, { color: p.palette.accent }]}>
                   {p.surahName(b.surah)} · {p.ayahLabel} {b.ayah}
                 </Text>
+                {p.scriptFile ? (
+                  <Text
+                    allowFontScaling={false}
+                    style={[styles.arabic, { fontFamily: p.scriptFont, fontSize, lineHeight: fontSize * 1.9, color: p.palette.text }]}
+                  >
+                    {extras?.script.get(k) ?? ''}
+                  </Text>
+                ) : (
                 <Text
                   allowFontScaling={false}
                   style={[
@@ -113,6 +157,10 @@ function TranslationPageInner(p: Props) {
                     );
                   })}
                 </Text>
+                )}
+                {extras?.translit.get(k) ? (
+                  <Text style={[styles.translit, { color: p.palette.accent }]}>{extras.translit.get(k)}</Text>
+                ) : null}
                 <View style={[styles.divider, { backgroundColor: p.palette.cardBorder }]} />
                 {!file ? (
                   <Text style={[styles.tr, { color: p.palette.quietText }]}>{p.notInstalledText}</Text>
@@ -149,5 +197,6 @@ const styles = StyleSheet.create({
   arabic: { textAlign: 'right', writingDirection: 'rtl' },
   divider: { height: StyleSheet.hairlineWidth, marginVertical: 10 },
   tr: { fontSize: 17, lineHeight: 30 },
+  translit: { fontSize: 14, fontStyle: 'italic', lineHeight: 22, marginTop: 4 },
   pageNo: { textAlign: 'center', fontSize: 12, marginTop: 4 },
 });

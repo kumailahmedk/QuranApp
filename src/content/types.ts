@@ -74,6 +74,36 @@ export type MutashabihatEntry = Provenance & {
   db: PackFile;
 };
 
+/** Introduction to each surah (when and where it was revealed, its themes). */
+export type SurahInfoEntry = Provenance & {
+  id: string;
+  lang: 'ur' | 'en';
+  name: { en: string; ur: string };
+  db: PackFile;
+};
+
+/** Ayah-by-ayah transliteration in Latin letters. */
+export type TransliterationEntry = Provenance & {
+  id: string;
+  name: { en: string; ur: string };
+  db: PackFile;
+};
+
+/** Per word: Urdu and English meaning, transliteration, root, lemma and stem. */
+export type WordDataEntry = Provenance & {
+  id: string;
+  name: { en: string; ur: string };
+  db: PackFile;
+};
+
+/** A Quran script (rasm) for the tarjuma view and ayah sheet, with the font that draws it (none = system font). */
+export type ScriptEntry = Provenance & {
+  id: string;
+  name: { en: string; ur: string };
+  db: PackFile;
+  font?: PackFile;
+};
+
 export type Manifest = {
   version: string;
   generatedAt: string;
@@ -84,6 +114,10 @@ export type Manifest = {
   /** Missing in manifests built before tafsirs were added. */
   tafsirs?: TafsirEntry[];
   mutashabihat?: MutashabihatEntry | null;
+  surahInfo?: SurahInfoEntry[];
+  transliteration?: TransliterationEntry | null;
+  wordData?: WordDataEntry | null;
+  scripts?: ScriptEntry[];
 };
 
 export type LineType = 'ayah' | 'surah_name' | 'basmallah';

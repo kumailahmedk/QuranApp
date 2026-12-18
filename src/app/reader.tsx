@@ -21,6 +21,7 @@ import { getJuzStarts, getMeta, getPage, getSurahs, pageOfAyah } from '../conten
 import type { MushafEntry, Page, Surah, Word } from '../content/types';
 import { useActiveContent } from '../content/useActiveContent';
 import { useBackgroundSync } from '../content/useBackgroundSync';
+import { useScriptFont } from '../content/useScriptFont';
 import { useMushafFonts } from '../content/useMushafFont';
 import { useT } from '../i18n/strings';
 import { useSettings } from '../store/settings';
@@ -38,8 +39,24 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
   const palette = usePalette();
   const { width } = useWindowDimensions();
   const params = useLocalSearchParams<{ page?: string }>();
-  const { manifest, recitation, recitationReady, translation, translationReady, tafsir, tafsirReady, mutashabihat, mutashabihatReady } =
-    useActiveContent();
+  const {
+    manifest,
+    recitation,
+    recitationReady,
+    translation,
+    translationReady,
+    tafsir,
+    tafsirReady,
+    mutashabihat,
+    mutashabihatReady,
+    transliteration,
+    transliterationReady,
+    wordData,
+    wordDataReady,
+    textScript,
+    textScriptReady,
+  } = useActiveContent();
+  const scriptFont = useScriptFont(textScriptReady ? textScript : undefined);
   const settings = useSettings();
   const { sync, retry } = useBackgroundSync();
   const total = mushaf.pages;
@@ -51,7 +68,7 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
   const [juz, setJuz] = useState<{ juz: number; startPage: number }[]>([]);
   const [basmallah, setBasmallah] = useState<string | null>(null);
   const [basmallahPage, setBasmallahPage] = useState(1);
-  const [selected, setSelected] = useState<{ surah: number; ayah: number } | null>(null);
+  const [selected, setSelected] = useState<{ surah: number; ayah: number; position?: number } | null>(null);
   const [hideText, setHideText] = useState(false);
   const [revealedOn, setRevealedOn] = useState<{ page: number; lines: Set<number> }>({ page: 0, lines: new Set() });
   const [currentPage, setCurrentPage] = useState(() =>
@@ -137,6 +154,22 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
     [surahs, settings.language, t.surah],
   );
 
+  // Stable handlers, so memoised pages do not all re-render on every state change.
+  const currentPageRef = useRef(currentPage);
+  useEffect(() => {
+    currentPageRef.current = currentPage;
+  }, [currentPage]);
+  const onWordLongPress = useCallback((w: Word) => setSelected({ surah: w.surah, ayah: w.ayah, position: w.position }), []);
+  const onAyahPress = useCallback((a: { surah: number; ayah: number }) => setSelected(a), []);
+  const onLinePress = useCallback(
+    (line: number) =>
+      setRevealedOn((r) => {
+        const page = currentPageRef.current;
+        return { page, lines: new Set(r.page === page ? r.lines : []).add(line) };
+      }),
+    [],
+  );
+
   const firstAyahOn = (page: number): { surah: number; ayah: number } | null => {
     const w = pages.get(page)?.lines.flatMap((l) => l.words)[0];
     return w ? { surah: w.surah, ayah: w.ayah } : null;
@@ -157,7 +190,7 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
     const words = (pages.get(currentPage)?.lines.flatMap((l) => l.words) ?? []).filter(
       (w) => w.surah === selected.surah && w.ayah === selected.ayah,
     );
-    return { words: words.map((w) => ({ id: w.id, text: w.text })), fontFamily: fontFor(currentPage) };
+    return { words: words.map((w) => ({ id: w.id, position: w.position, text: w.text })), fontFamily: fontFor(currentPage) };
   }, [selected, pages, currentPage, fontFor]);
 
   // Surah and para shown in the jump bar: taken from the page itself once it is loaded,
@@ -248,9 +281,11 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
             maxToRenderPerBatch={2}
             onViewableItemsChanged={onViewable}
             viewabilityConfig={VIEWABILITY}
-            extraData={[settings.lineMarks, settings.lineNumbers, tarjumaView, translation, translationReady, pages, audio.now, selected, hideText, revealed, fontFor(currentPage), fontFor(basmallahPage), settings.pageStyle, settings.fontScale, palette, juz, surahs]}
+            extraData={[transliterationReady, textScriptReady, scriptFont, settings.lineMarks, settings.lineNumbers, tarjumaView, translation, translationReady, pages, audio.now, selected, hideText, revealed, fontFor(currentPage), fontFor(basmallahPage), settings.pageStyle, settings.fontScale, palette, juz, surahs]}
             renderItem={({ item: pageNo }) => {
               const page = pages.get(pageNo);
+              const nowHere = page && audio.now && pageHolds(page, audio.now) ? audio.now : null;
+              const selectedHere = page && selected && pageHolds(page, selected) ? selected : null;
               if (!page) {
                 return (
                   <View style={{ width, height: listHeight }}>
@@ -270,7 +305,7 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
                     colour={settings.pageStyle === 'colour' && !mushaf.colourFont}
                     fontScale={settings.fontScale}
                     palette={palette}
-                    playing={audio.now}
+                    playing={nowHere}
                     translation={translation}
                     translationInstalled={translationReady}
                     notInstalledText={t.tarjumaNotInstalled}
@@ -278,7 +313,10 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
                     ayahLabel={t.ayah}
                     headerRight={header.right}
                     headerLeft={header.left}
-                    onAyahPress={(a) => setSelected(a)}
+                    onAyahPress={onAyahPress}
+                    translitFile={transliterationReady && transliteration ? transliteration.db.file : null}
+                    scriptFile={textScriptReady && textScript ? textScript.db.file : null}
+                    scriptFont={scriptFont}
                   />
                 );
               }
@@ -294,23 +332,18 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
                   colour={settings.pageStyle === 'colour' && !mushaf.colourFont}
                   fontScale={settings.fontScale}
                   palette={palette}
-                  playing={audio.now}
-                  selected={selected}
+                  playing={nowHere}
+                  selected={selectedHere}
                   hideText={hideText && pageNo === currentPage}
-                  revealed={revealed}
+                  revealed={pageNo === currentPage ? revealed : EMPTY}
                   surahName={surahName}
                   basmallah={basmallah}
                   headerRight={header.right}
                   headerLeft={header.left}
-                  onWordLongPress={(w: Word) => setSelected({ surah: w.surah, ayah: w.ayah })}
+                  onWordLongPress={onWordLongPress}
                   lineMarks={settings.lineMarks}
                   lineNumbers={settings.lineNumbers}
-                  onLinePress={(line) =>
-                    setRevealedOn((r) => ({
-                      page: currentPage,
-                      lines: new Set(r.page === currentPage ? r.lines : []).add(line),
-                    }))
-                  }
+                  onLinePress={onLinePress}
                 />
               );
             }}
@@ -346,6 +379,12 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
         tafsirInstalled={tafsirReady}
         tafsirChoices={(manifest?.tafsirs ?? []).filter((x) => x.lang === settings.textLang)}
         arabic={selectedArabic}
+        transliteration={transliteration}
+        transliterationInstalled={transliterationReady}
+        wordData={wordData}
+        wordDataInstalled={wordDataReady}
+        scriptFile={textScriptReady && textScript ? textScript.db.file : undefined}
+        scriptFont={scriptFont}
         mutashabihat={mutashabihat}
         mutashabihatInstalled={mutashabihatReady}
         surahName={surahName}
@@ -379,6 +418,17 @@ function TopButton({ icon, label, color, onPress }: { icon: string; label: strin
 }
 
 const EMPTY = new Set<number>();
+
+/** Whether an ayah falls on this page (pages hold ayahs in order). */
+function pageHolds(page: Page, a: { surah: number; ayah: number }): boolean {
+  const words = page.lines.flatMap((l) => l.words);
+  const first = words[0];
+  const last = words[words.length - 1];
+  if (!first || !last) return false;
+  const key = (s: number, y: number) => s * 1000 + y;
+  const k = key(a.surah, a.ayah);
+  return k >= key(first.surah, first.ayah) && k <= key(last.surah, last.ayah);
+}
 const VIEWABILITY = { itemVisiblePercentThreshold: 60 };
 
 const styles = StyleSheet.create({

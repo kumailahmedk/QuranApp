@@ -583,6 +583,123 @@ function buildMutashabihat(entry, wordCounts) {
   return { id: entry.id, name: entry.name, db: finalise(tmp, entry.id, 'db'), ...prov };
 }
 
+// ---------------------------------------------------------------- surah info pack
+function buildSurahInfo(entry) {
+  log(`Surah info ${entry.id}`);
+  const prov = provenance(entry, 'translation');
+  const raw = readJson(entry.json);
+  const tmp = path.join(outDir, `${entry.id}.tmp.db`);
+  fs.rmSync(tmp, { force: true });
+  const out = openDb(tmp);
+  out.exec('CREATE TABLE surahs (surah INTEGER PRIMARY KEY, short_text TEXT, text TEXT NOT NULL);');
+  const ins = out.prepare('INSERT INTO surahs VALUES (?, ?, ?)');
+  let n = 0;
+  out.transaction(() => {
+    for (const [k, v] of Object.entries(raw)) {
+      const surah = Number(k);
+      if (!(surah >= 1 && surah <= 114)) fail(`Bad surah number ${k} in ${entry.json}`);
+      if (!v?.text) fail(`No text for surah ${k} in ${entry.json}`);
+      ins.run(surah, v.short ?? null, v.text);
+      n++;
+    }
+  })();
+  out.close();
+  if (n !== TOTAL_SURAHS) (DRAFT ? warn : fail)(`surah info ${entry.id} has ${n} surahs (expected ${TOTAL_SURAHS})`);
+  log(`  ${n} surahs`);
+  return { id: entry.id, lang: entry.lang, name: entry.name, db: finalise(tmp, entry.id, 'db'), ...prov };
+}
+
+// ---------------------------------------------------------------- transliteration pack
+function buildTransliteration(entry) {
+  log(`Transliteration ${entry.id}`);
+  const prov = provenance(entry, 'translation');
+  const map = readAyahMap(entry.json, 'transliteration');
+  if (map.size !== TOTAL_AYAHS) (DRAFT ? warn : fail)(`transliteration ${entry.id} has ${map.size} ayahs (expected ${TOTAL_AYAHS})`);
+  const tmp = path.join(outDir, `${entry.id}.tmp.db`);
+  fs.rmSync(tmp, { force: true });
+  const out = openDb(tmp);
+  out.exec('CREATE TABLE ayahs (surah INTEGER, ayah INTEGER, text TEXT NOT NULL, PRIMARY KEY (surah, ayah));');
+  const ins = out.prepare('INSERT INTO ayahs VALUES (?, ?, ?)');
+  out.transaction(() => {
+    for (const [key, v] of map) {
+      const { surah, ayah } = parseKey(key);
+      ins.run(surah, ayah, v.text);
+    }
+  })();
+  out.close();
+  log(`  ${map.size} ayahs`);
+  return { id: entry.id, name: entry.name, db: finalise(tmp, entry.id, 'db'), ...prov };
+}
+
+// ---------------------------------------------------------------- word data pack
+// Per word: meaning in Urdu and English, transliteration, root, lemma and stem.
+function buildWordData(entry, wordCounts) {
+  log(`Word data ${entry.id}`);
+  const prov = provenance(entry, 'translation');
+  const raw = readJson(entry.json);
+  const tmp = path.join(outDir, `${entry.id}.tmp.db`);
+  fs.rmSync(tmp, { force: true });
+  const out = openDb(tmp);
+  out.exec(`
+    CREATE TABLE words (surah INTEGER, ayah INTEGER, position INTEGER, meaning_ur TEXT, meaning_en TEXT,
+                        translit TEXT, root TEXT, lemma TEXT, stem TEXT, PRIMARY KEY (surah, ayah, position));
+    CREATE INDEX words_root ON words (root);
+  `);
+  const ins = out.prepare('INSERT INTO words VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  let n = 0;
+  out.transaction(() => {
+    for (const [k, v] of Object.entries(raw)) {
+      const { surah, ayah, word } = parseKey(k);
+      const max = wordCounts.get(`${surah}:${ayah}`);
+      if (!max || !(word >= 1 && word <= max)) fail(`Word data ${k} is not a word of the Quran script`);
+      ins.run(surah, ayah, word, v.ur ?? null, v.en ?? null, v.tr ?? null, v.root ?? null, v.lemma ?? null, v.stem ?? null);
+      n++;
+    }
+  })();
+  out.close();
+  log(`  ${n} words`);
+  return { id: entry.id, name: entry.name, db: finalise(tmp, entry.id, 'db'), ...prov };
+}
+
+// ---------------------------------------------------------------- script pack
+// Another rasm of the same text (Uthmani, Imlaei, Indo-Pak...), for the tarjuma view and ayah sheet.
+// Must use the same word numbering as the mushaf scripts.
+function buildScript(entry, wordCounts) {
+  log(`Script ${entry.id}`);
+  const prov = provenance(entry, 'script');
+  const words = readWords(entry.scriptDb);
+  if (words.length !== [...wordCounts.values()].reduce((a, b) => a + b, 0)) fail(`Script ${entry.id} has ${words.length} words; the mushaf scripts have a different count`);
+  const counter = new Map();
+  for (const w of words) {
+    const k = `${w.surah}:${w.ayah}`;
+    const n = (counter.get(k) ?? 0) + 1;
+    counter.set(k, n);
+    w.position = w.key ? parseKey(w.key).word ?? n : n;
+  }
+  for (const [k, n] of counter) if (wordCounts.get(k) !== n) fail(`Script ${entry.id}: ${k} has ${n} words, the mushaf scripts have ${wordCounts.get(k)}`);
+  const tmp = path.join(outDir, `${entry.id}.tmp.db`);
+  fs.rmSync(tmp, { force: true });
+  const out = openDb(tmp);
+  out.exec(`CREATE TABLE words (id INTEGER PRIMARY KEY, surah INTEGER, ayah INTEGER, position INTEGER, text TEXT NOT NULL);
+            CREATE INDEX words_ayah ON words (surah, ayah);`);
+  const ins = out.prepare('INSERT INTO words VALUES (?, ?, ?, ?, ?)');
+  out.transaction(() => {
+    for (const w of words) ins.run(w.id, w.surah, w.ayah, w.position, w.text);
+  })();
+  out.close();
+  let font;
+  if (entry.font) {
+    const from = src(entry.font);
+    if (!fs.existsSync(from)) fail(`Font not found: ${from}`);
+    const ext = path.extname(from).slice(1).toLowerCase();
+    const t = path.join(outDir, `${entry.id}-font.tmp`);
+    fs.copyFileSync(from, t);
+    font = finalise(t, `${entry.id}-font`, ext);
+  }
+  log(`  ${words.length} words${font ? ', 1 font' : ', system font'}`);
+  return { id: entry.id, name: entry.name, db: finalise(tmp, entry.id, 'db'), ...(font ? { font } : {}), ...prov };
+}
+
 // ---------------------------------------------------------------- main
 /** Words per ayah, from the first mushaf's script (all QUL word-by-word scripts share word numbering). */
 function wordCountsOf(config) {
@@ -611,6 +728,10 @@ function main() {
     translations: (config.translations ?? []).map(buildTranslation),
     tafsirs: (config.tafsirs ?? []).map(buildTafsir),
     mutashabihat: config.mutashabihat ? buildMutashabihat(config.mutashabihat, wordCountsOf(config)) : null,
+    surahInfo: (config.surahInfo ?? []).map(buildSurahInfo),
+    transliteration: config.transliteration ? buildTransliteration(config.transliteration) : null,
+    wordData: config.wordData ? buildWordData(config.wordData, wordCountsOf(config)) : null,
+    scripts: (config.scripts ?? []).map((e) => buildScript(e, wordCountsOf(config))),
   };
   if (!manifest.mushafs.length) fail('No mushaf in the config');
 

@@ -113,14 +113,17 @@ export function useRecitation(recitationFile: string | null, repeatAyah: number,
 
   const ms = status.currentTime * 1000;
 
-  const now: NowPlaying | null = useMemo(() => {
-    if (!active || !surahAudio) return null;
-    const ayah = lastStartingBefore(surahAudio.ayahs, ms, (a) => a.fromMs);
-    if (!ayah) return null;
-    const word = lastStartingBefore(surahAudio.words, ms, (w) => w.startMs);
-    const position = word && word.ayah === ayah.ayah && ms <= word.endMs + 150 ? word.position : null;
-    return { surah: surahAudio.surah, ayah: ayah.ayah, position };
-  }, [active, surahAudio, ms]);
+  // Work out the ayah and word for this moment, then keep the same object until either changes,
+  // so the page only re-renders when the highlight really moves (not on every 100 ms tick).
+  const ayahNow = active && surahAudio ? lastStartingBefore(surahAudio.ayahs, ms, (a) => a.fromMs) : undefined;
+  const wordNow = ayahNow && surahAudio ? lastStartingBefore(surahAudio.words, ms, (w) => w.startMs) : undefined;
+  const nowSurah = ayahNow && surahAudio ? surahAudio.surah : null;
+  const nowAyah = ayahNow ? ayahNow.ayah : null;
+  const nowPosition = wordNow && ayahNow && wordNow.ayah === ayahNow.ayah && ms <= wordNow.endMs + 150 ? wordNow.position : null;
+  const now: NowPlaying | null = useMemo(
+    () => (nowSurah != null && nowAyah != null ? { surah: nowSurah, ayah: nowAyah, position: nowPosition } : null),
+    [nowSurah, nowAyah, nowPosition],
+  );
 
   // Repeat the current ayah N times, then carry on.
   useEffect(() => {

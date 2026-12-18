@@ -38,6 +38,10 @@ type SettingsState = {
   repeatAyah: number;
   /** Recitation speed, 0.75 to 1.5. */
   playbackRate: number;
+  /** Script used for Arabic in the tarjuma view and ayah sheet; null = the mushaf's own text. */
+  textScriptId: string | null;
+  /** Show the Latin transliteration with the tarjuma. */
+  showTranslit: boolean;
   set: (patch: Partial<Omit<SettingsState, 'set' | 'toggleBookmark' | 'setLastPage'>>) => void;
   setLastPage: (mushafId: string, page: number) => void;
   toggleBookmark: (mushafId: string, page: number) => void;
@@ -64,6 +68,8 @@ export const useSettings = create<SettingsState>()(
       bookmarks: {},
       repeatAyah: 1,
       playbackRate: 1,
+      textScriptId: null,
+      showTranslit: true,
       set: (patch) => set(patch),
       setLastPage: (mushafId, page) =>
         set((s) => ({ lastPage: { ...s.lastPage, [mushafId]: page } })),
@@ -79,7 +85,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: 'settings-v1',
-      version: 6,
+      version: 7,
       // v1 stored a line count (13/15/16); v2 stores the chosen layout's id.
       migrate: (persisted, version) => {
         const s = (persisted ?? {}) as Record<string, unknown>;
@@ -89,6 +95,10 @@ export const useSettings = create<SettingsState>()(
           s.onboarded = false;
         }
         if (version < 3) s.tafsirByLang = {};
+        if (version < 7) {
+          s.textScriptId = null;
+          s.showTranslit = true;
+        }
         if (version < 6) s.playbackRate = 1;
         if (version < 5) {
           s.lineMarks = true;

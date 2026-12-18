@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { SurahInfoSheet } from '../components/SurahInfoSheet';
 import { Screen } from '../components/ui';
 import { getJuzStarts, getSurahs } from '../content/db';
 import type { Surah } from '../content/types';
@@ -28,6 +29,7 @@ export default function Contents() {
   const [juz, setJuz] = useState<{ juz: number; startPage: number }[]>([]);
   const [query, setQuery] = useState('');
   const [pageInput, setPageInput] = useState('');
+  const [infoSurah, setInfoSurah] = useState<Surah | null>(null);
 
   useEffect(() => {
     if (!mushaf) return;
@@ -119,6 +121,9 @@ export default function Contents() {
                   </Text>
                 </View>
                 <Text style={[styles.arabic, { color: p.text }]}>{s.nameAr}</Text>
+                <Pressable accessibilityLabel={t.surahInfo} onPress={() => setInfoSurah(s)} hitSlop={10} style={styles.info}>
+                  <Text style={{ color: p.accent, fontSize: 20 }}>ⓘ</Text>
+                </Pressable>
               </Pressable>
             );
           }}
@@ -170,6 +175,14 @@ export default function Contents() {
           }}
         />
       ) : null}
+      <SurahInfoSheet
+        surah={infoSurah}
+        onClose={() => setInfoSurah(null)}
+        onOpen={(page) => {
+          setInfoSurah(null);
+          open(page);
+        }}
+      />
     </Screen>
   );
 }
@@ -195,6 +208,7 @@ const styles = StyleSheet.create({
   rowMid: { flex: 1 },
   rowTitle: { fontSize: 16, fontWeight: '600' },
   arabic: { fontSize: 20 },
+  info: { paddingHorizontal: 4 },
   grid: { paddingHorizontal: 12, paddingBottom: 24 },
   cell: { flex: 1, margin: 4, aspectRatio: 1, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   empty: { textAlign: 'center', marginTop: 40, fontSize: 16 },
