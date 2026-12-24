@@ -14,7 +14,7 @@
           "audio"
         ]
       },
-      "buildNumber": "1"
+      "buildNumber": "2"
     },
     "android": {
       "adaptiveIcon": {
@@ -25,7 +25,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.kumailahmedk.quranmajeed",
-      "versionCode": 1
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -62,8 +62,7 @@
     "extra": {
       "contentBaseUrl": "https://quran-content-kumail.pages.dev/",
       "contentPublicKey": "fa8821cb664ee8502da066ffe6a7324013e784cad8d837f99a87f6c91b0dc379",
-      "reportEmail": "",
-      "allowDraftContent": true
+      "reportEmail": ""
     }
   }
 }

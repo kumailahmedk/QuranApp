@@ -248,9 +248,6 @@ function ReaderBody({ mushaf }: { mushaf: MushafEntry }) {
           </Pressable>
         </View>
       ) : null}
-      {manifest?.draft ? (
-        <Text style={[styles.syncBar, { color: palette.danger }]}>{t.draftContent}</Text>
-      ) : null}
       {sync.status === 'downloading' ? (
         <Text style={[styles.syncBar, { color: palette.quietText, backgroundColor: palette.card }]}>
           ⬇ {t.syncing} {sync.done}/{sync.total}

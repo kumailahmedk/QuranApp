@@ -233,9 +233,8 @@ export default function Settings() {
               </View>
             ))
           : null}
-        <Text style={{ color: manifest?.draft ? p.danger : p.quietText, fontSize: 12, marginTop: 8 }}>
+        <Text style={{ color: p.quietText, fontSize: 12, marginTop: 8 }}>
           Content version {manifest?.version ?? '—'}
-          {manifest?.draft ? ` · ${t.draftContent}` : ''}
         </Text>
 
         {reportEmail ? (

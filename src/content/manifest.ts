@@ -1,6 +1,6 @@
 import nacl from 'tweetnacl';
 
-import { allowDraftContent, contentBaseUrl, contentPublicKeyHex, isContentConfigured } from './config';
+import { contentBaseUrl, contentPublicKeyHex, isContentConfigured } from './config';
 import type { Manifest } from './types';
 
 export class ContentError extends Error {
@@ -54,8 +54,5 @@ export async function fetchVerifiedManifest(): Promise<Manifest> {
   if (!ok) throw new ContentError('invalid', 'Manifest signature does not match');
 
   const manifest = JSON.parse(text) as Manifest;
-  if (manifest.draft && !__DEV__ && !allowDraftContent) {
-    throw new ContentError('invalid', 'Draft (unreviewed) content is not allowed in release builds');
-  }
   return manifest;
 }

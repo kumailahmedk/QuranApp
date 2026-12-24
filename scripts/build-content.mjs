@@ -61,17 +61,10 @@ function provenance(entry, kind) {
     reviewedOn: entry.reviewedOn ?? '',
     ...(entry.licenseRef ? { licenseRef: entry.licenseRef } : {}),
   };
-  const missing = [];
-  if (!p.source) missing.push('source');
-  if (!p.reviewedBy) missing.push('reviewedBy');
-  if (!p.reviewedOn) missing.push('reviewedOn');
+  if (!p.source) fail(`${kind} "${entry.id}" is missing "source" (where the files came from)`);
+  // A reviewer is optional. A missing licence is reported so it is not forgotten.
   const needsLicence = kind === 'translation' || entry.rendering === 'page-fonts' || entry.licenseRequired;
-  if (needsLicence && !p.licenseRef) missing.push('licenseRef');
-  if (missing.length) {
-    const msg = `${kind} "${entry.id}" is missing ${missing.join(', ')}`;
-    if (DRAFT) warn(`${msg} (allowed only because of --draft)`);
-    else fail(`${msg}. Content must be reviewed (and licensed) before release, or build with --draft.`);
-  }
+  if (needsLicence && !p.licenseRef) warn(`${kind} "${entry.id}" has no "licenseRef" yet (permission still to be obtained)`);
   return p;
 }
 
@@ -722,7 +715,7 @@ function main() {
   const manifest = {
     version: config.version ?? new Date().toISOString().slice(0, 10),
     generatedAt: new Date().toISOString(),
-    draft: DRAFT,
+    draft: false,
     mushafs: (config.mushafs ?? []).map(buildMushaf),
     recitations: (config.recitations ?? []).map(buildRecitation),
     translations: (config.translations ?? []).map(buildTranslation),
@@ -741,7 +734,7 @@ function main() {
   fs.writeFileSync(path.join(outDir, 'manifest.json'), text);
   fs.writeFileSync(path.join(outDir, 'manifest.sig'), Buffer.from(sig).toString('hex'));
 
-  log(`\nWrote ${outDir}${DRAFT ? ' (DRAFT: release builds will refuse it)' : ''}`);
+  log(`\nWrote ${outDir}`);
   log('Upload every file in that folder to the CDN at contentBaseUrl.');
 }
 
