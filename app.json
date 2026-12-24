@@ -13,7 +13,8 @@
         "UIBackgroundModes": [
           "audio"
         ]
-      }
+      },
+      "buildNumber": "1"
     },
     "android": {
       "adaptiveIcon": {
@@ -23,7 +24,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.example.quranmajeed"
+      "package": "com.kumailahmedk.quranmajeed",
+      "versionCode": 1
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -53,7 +55,8 @@
             "backgroundColor": "#0A1F1A"
           }
         }
-      ]
+      ],
+      "./plugins/withReleaseSigning"
     ],
     "scheme": "quranmajeed",
     "extra": {

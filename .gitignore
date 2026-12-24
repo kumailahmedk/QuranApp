@@ -15,3 +15,8 @@ dist-content*/
 content-sources/*
 !content-sources/content.config.example.json
 !content-sources/README.md
+
+# App signing key (back it up, never commit) and built app files
+android-keys/
+builds/
+app.json.bak-*
